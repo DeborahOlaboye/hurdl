@@ -69,7 +69,7 @@ abstract contract HurdlFixture is Test, Deployers {
         _fund(trader);
 
         // Let the oracle build a full window of history.
-        vm.warp(block.timestamp + TWAP_WINDOW);
+        vm.warp(vm.getBlockTimestamp() + TWAP_WINDOW);
     }
 
     function defaultConfig() internal view returns (HurdlHook.Config memory) {
@@ -168,7 +168,7 @@ abstract contract HurdlFixture is Test, Deployers {
         for (uint256 i = 0; i < rounds; i++) {
             _swap(true, size);
             _swap(false, size);
-            vm.warp(block.timestamp + 13);
+            vm.warp(vm.getBlockTimestamp() + 13);
         }
     }
 

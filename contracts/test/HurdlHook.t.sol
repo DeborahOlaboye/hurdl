@@ -157,7 +157,7 @@ contract HurdlHookTest is HurdlFixture {
 
         // Push the price up about 5% and let the reference catch up.
         _swapTo(TickMath.getSqrtPriceAtTick(500));
-        vm.warp(block.timestamp + TWAP_WINDOW + 1);
+        vm.warp(vm.getBlockTimestamp() + TWAP_WINDOW + 1);
 
         hook.checkpoint();
         HurdlLens.Snapshot memory s = lens.snapshot(hook);
@@ -201,7 +201,7 @@ contract HurdlHookTest is HurdlFixture {
         );
         hook.rebalance(_params(-1200, 1200, 0, false));
 
-        vm.warp(block.timestamp + 1 hours);
+        vm.warp(vm.getBlockTimestamp() + 1 hours);
         _rebalance(-1200, 1200, 0, false);
     }
 
@@ -215,7 +215,7 @@ contract HurdlHookTest is HurdlFixture {
     function test_G3_allowsTheSameSwapOnceFeesCoverIt() public {
         _deposit(alice, 100e18);
         _churn(10, 10e18);
-        vm.warp(block.timestamp + TWAP_WINDOW);
+        vm.warp(vm.getBlockTimestamp() + TWAP_WINDOW);
         _rebalance(-1200, 1200, -5e18, true);
         assertEq(hook.feeBudget(), 0, "budget spent");
     }
@@ -287,7 +287,7 @@ contract HurdlHookTest is HurdlFixture {
         _deposit(alice, 100e18);
         vm.prank(sentinel);
         hook.deRisk();
-        vm.warp(block.timestamp + 1 days);
+        vm.warp(vm.getBlockTimestamp() + 1 days);
         _rebalance(-1200, 1200, 0, false);
         assertGt(hook.liquidity(), 0);
     }
@@ -308,7 +308,7 @@ contract HurdlHookTest is HurdlFixture {
         vm.expectPartialRevert(HurdlHook.TimelockActive.selector);
         hook.executeConfig();
 
-        vm.warp(block.timestamp + TIMELOCK);
+        vm.warp(vm.getBlockTimestamp() + TIMELOCK);
         hook.executeConfig();
         assertEq(hook.config().performanceFeeBps, 1000);
     }
@@ -321,7 +321,7 @@ contract HurdlHookTest is HurdlFixture {
         vm.prank(sentinel);
         hook.cancelConfig();
 
-        vm.warp(block.timestamp + TIMELOCK);
+        vm.warp(vm.getBlockTimestamp() + TIMELOCK);
         vm.expectRevert(HurdlHook.NoPendingConfig.selector);
         hook.executeConfig();
         assertEq(hook.config().manager, manager_);
@@ -399,7 +399,7 @@ contract HurdlHookTest is HurdlFixture {
 
     function _setConfig(HurdlHook.Config memory c) internal {
         hook.proposeConfig(c);
-        vm.warp(block.timestamp + TIMELOCK);
+        vm.warp(vm.getBlockTimestamp() + TIMELOCK);
         hook.executeConfig();
     }
 }
@@ -415,7 +415,7 @@ contract HurdlHookReferenceOutageTest is HurdlFixture {
         manager.initialize(key, SQRT_PRICE_1_1);
         _fund(alice);
         _fund(trader);
-        vm.warp(block.timestamp + TWAP_WINDOW);
+        vm.warp(vm.getBlockTimestamp() + TWAP_WINDOW);
     }
 
     function test_withdrawSucceeds_whenReferenceUnavailable() public {

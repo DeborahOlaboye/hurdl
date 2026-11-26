@@ -32,7 +32,7 @@ contract HurdlSentinelIntegrationTest is HurdlFixture {
         manager.initialize(key, SQRT_PRICE_1_1);
         _fund(alice);
         _fund(trader);
-        vm.warp(block.timestamp + TWAP_WINDOW);
+        vm.warp(vm.getBlockTimestamp() + TWAP_WINDOW);
 
         callback = IHurdlCallback(
             deployCode("HurdlCallback.sol:HurdlCallback", abi.encode(PROXY, REACTIVE, address(hook), uint256(150)))

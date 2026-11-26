@@ -114,7 +114,7 @@ contract HurdlHandler is Test {
     }
 
     function warp(uint256 secondsSeed) external {
-        vm.warp(block.timestamp + bound(secondsSeed, 1, 2 hours));
+        vm.warp(vm.getBlockTimestamp() + bound(secondsSeed, 1, 2 hours));
     }
 }
 

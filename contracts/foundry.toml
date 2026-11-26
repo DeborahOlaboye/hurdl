@@ -31,3 +31,9 @@ fail_on_revert = false
 unichain_sepolia = "https://sepolia.unichain.org"
 unichain = "https://mainnet.unichain.org"
 lasna = "https://lasna-rpc.rnk.dev/"
+
+# The replay runs thousands of swaps across three pools in one test, so it gets its own
+# profile with the gas cap lifted, and stays out of the normal `forge test` run.
+[profile.replay]
+test = "replay"
+gas_limit = "18446744073709551615"
