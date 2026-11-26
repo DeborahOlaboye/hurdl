@@ -205,7 +205,8 @@ The submission deadline is December 3, 2026.
 | Replay harness and results | Done |
 | Deployment scripts, rehearsed on forks | Done |
 | Unichain Sepolia and Lasna deployment | Waiting on a funded deployer key |
-| Frontend (Next.js) | Waiting on design |
+| Frontend: landing page (Next.js) | Done |
+| Frontend: vault dashboard | Waiting on design |
 
 ## Repository layout
 
@@ -213,6 +214,17 @@ The submission deadline is December 3, 2026.
 contracts/   Foundry project: hook, libraries, Reactive contracts, tests, scripts, replay
 frontend/    Next.js curator and depositor dashboard
 README.md
+```
+
+## Frontend
+
+The landing page is a Next.js app in `frontend/`. It explains the mechanism, includes a fee calculator, and shows the replay results. It has been checked at widths from 320px to 1920px with no horizontal scrolling.
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # production build
 ```
 
 ## Built with

@@ -1,0 +1,117 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: #0b0d12;
+  text-wrap: pretty;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Design tokens. The accent can be switched with data-accent on the page wrapper. */
+[data-accent] {
+  --bg: #0b0d12;
+  --surface: #151922;
+  --fg: #eef0f3;
+  --muted: #9aa1ad;
+  --rule: rgba(255, 255, 255, 0.09);
+  --acc: #d4a6ff;
+  --neg: #ff7a59;
+  --on-acc: #0b0d12;
+  --tint: color-mix(in srgb, var(--acc) 12%, transparent);
+  --track: #10141b;
+}
+[data-accent="aqua"] {
+  --acc: #5ef2d6;
+}
+[data-accent="lime"] {
+  --acc: #c6f432;
+}
+[data-accent="azure"] {
+  --acc: #7aa7ff;
+}
+[data-accent="orchid"] {
+  --acc: #c9a2ff;
+}
+
+a {
+  color: var(--acc);
+}
+a:hover {
+  color: var(--fg);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--acc) 40%, transparent);
+}
+
+input[type="range"] {
+  accent-color: var(--acc);
+}
+
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+
+@keyframes runV {
+  0% {
+    left: 3%;
+  }
+  100% {
+    left: 84%;
+  }
+}
+@keyframes runH {
+  0% {
+    left: 3%;
+  }
+  100% {
+    left: 72%;
+  }
+}
+@keyframes marq {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes flow {
+  to {
+    background-position: 24px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}
