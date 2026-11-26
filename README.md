@@ -14,10 +14,21 @@ Active LP management is sold on returns, but LP returns are mostly the market mo
 
 - Over Oct 2025 to Oct 2026, positions in the eight busiest Uniswap v3 pools on Ethereum earned $41.6M in fees and lost $60.6M to price moves. That is a net loss of $20.4M against holding, after gas. Only 34% of closed positions beat holding ([Bitquery](https://bitquery.io/investigations/uniswap-v3-lp-returns)).
 - More than 99.99% of an LP's return variance is market exposure, not anything the LP controls ([Milionis et al.](https://arxiv.org/abs/2208.06046)).
-- Liquidity managers still charge fees on gross swap fees or on vault value. A vault that rises 30% in a rally while lagging plain holding still pays its manager on the full 30%.
-- Lending vaults give curators timelocks, caps, allowlists and veto roles. LP range managers have no equivalent, and the failures show it: Gamma lost funds to spot-price manipulation of its share accounting, and Bunni v2 was drained of $8.4M through a share-rounding error.
+- Liquidity managers still charge on gross swap fees or on vault value. A vault that rises 30% in a rally while lagging plain holding still pays its manager on the full 30%.
+- Lending vaults give curators timelocks, caps, allowlists and veto roles. LP range managers have no equivalent. Gamma lost funds to spot-price manipulation of its share accounting, and Bunni v2 was drained of $8.4M through a share-rounding error.
 
 ## How Hurdl works
+
+```mermaid
+flowchart LR
+    D[Depositors] -- deposit / withdraw --> H[HurdlHook<br/>vault + alpha ledger]
+    M[Curator] -- rebalance, bounded by G1-G5 --> H
+    H -- owns one position --> PM[(v4 PoolManager<br/>Unichain)]
+    PM -- Swap events --> R[HurdlReactive<br/>Reactive Lasna]
+    CRON[Reactive CRON] --> R
+    R -- callbacks --> C[HurdlCallback<br/>sentinel, Unichain]
+    C -- checkpoint / de-risk --> H
+```
 
 ### The alpha ledger
 
@@ -30,9 +41,11 @@ E = vault value / basket value        (1.0 = exactly matched holding)
 Price moves change both values together, so market exposure largely cancels. What moves `E` is what the curator controls: swap fees earned, minus divergence loss, minus the cost of rebalancing.
 
 - **Fee only on alpha.** The performance fee is a share of `E`'s rise above its high-water mark. If the vault lags holding, the fee is zero, however much the vault's value rose.
-- **Paid in shares.** The fee is minted as new shares to the curator, so no tokens are sold and the position is never touched to pay it.
-- **Fair entry.** A new deposit adds to the basket in proportion, so the newcomer neither inherits nor dilutes the index of existing depositors. Hedge funds call this equalization.
-- **Manipulation-resistant valuation.** Valuations use a time-weighted average price the hook records for its own pool, never the spot price. Deposits and withdrawals are priced pro rata by each holder's slice of the position and idle balances, so no price enters share accounting at all.
+- **Paid in shares.** The fee is minted as new shares to the curator, so no tokens are sold and the position is never touched to pay it. The basket is then scaled so the curator's new shares carry a benchmark at the post-fee index, which is what stops the same gain from being charged twice.
+- **Fair entry.** A new deposit's own token mix is added to the basket, scaled so the basket grows by the same factor as the vault. The newcomer neither inherits nor dilutes the index of existing depositors. Hedge funds call this equalization.
+- **No price in share accounting.** Deposits and withdrawals are priced pro rata against the position's liquidity and the vault's idle balances. Idle balances are tracked internally, so tokens sent to the hook directly cannot move the share price. Prices enter in only two places, the ledger and the guardrails, and both use a time-weighted average price the hook records for its own pool.
+
+The maths is in [AlphaLedger.sol](contracts/src/libraries/AlphaLedger.sol), with a worked example in its tests.
 
 ### Curator guardrails
 
@@ -42,78 +55,169 @@ The curator can move the range, and the hook enforces five limits on every rebal
 |---|---|---|
 | G1 | Minimum range width | Ultra-narrow ranges, the worst-performing width bucket in the data |
 | G2 | Minimum time between rebalances | Churning positions and repeatedly locking in losses |
-| G3 | A rebalance cannot cost more than the fees earned since the last one | Rebalances that pay for themselves out of depositors' principal |
-| G4 | New range centre must sit near the reference price | Re-centring depositors around a price the curator just pushed |
-| G5 | The hook only ever touches its own pool | Moving depositor funds to a pool the curator controls |
+| G3 | A rebalance cannot cost more than the fees earned since the last one, measured at the reference price | Rebalances paid for out of depositors' principal |
+| G4 | The reference price must sit inside the new range, and the range's centre near it | Re-centring depositors around a price the curator just pushed |
+| G5 | The hook only ever touches its own pool, opened by the owner | Moving depositor funds anywhere else |
 
-There is also a deviation guard: deposits and rebalances only run while the spot price is close to the reference price.
+A deviation guard also applies to deposits and rebalances, before and after the curator's own swap. They only run while the spot price is close to the reference price.
 
 ### Roles
 
 - **Curator (manager):** sets the range within the guardrails and earns the performance fee.
-- **Sentinel:** can only reduce risk. It can pull all liquidity out of the pool into idle balances and freeze the curator for a bounded time. It can also veto queued configuration changes.
+- **Sentinel:** can only reduce risk. It can pull all liquidity into idle balances, freeze the curator for a bounded time, and veto queued configuration changes. It has no power to move funds.
 - **Owner:** proposes configuration changes, including the fee rate, guardrail values and roles. Every change waits behind a timelock, so depositors can leave before it takes effect.
-- **Depositors:** can always withdraw. No pause, oracle failure, deposit gate or freeze can block an exit.
+- **Depositors:** can always withdraw. No pause, oracle outage, deposit gate or freeze blocks an exit. If the reference price is unavailable, a withdrawal skips settling the fee instead of reverting.
 
 ### Automation with Reactive Network
 
 A reactive contract on Reactive Network's Lasna testnet drives two callbacks into Unichain Sepolia:
 
-1. **Checkpoint on a schedule.** A Reactive CRON subscription triggers regular checkpoints, which collect swap fees and settle the performance fee.
-2. **De-risk on a sharp move.** The reactive contract follows the pool's swap events and tracks how far the price moves within a short window. When a move crosses its threshold, it calls the sentinel. The sentinel contract on Unichain re-checks the spot-versus-reference gap on-chain before pulling liquidity, so a faulty signal can at worst make the vault passive.
+1. **Checkpoint on a schedule.** A Cron1000 subscription, roughly every 17 minutes, triggers a checkpoint that collects swap fees and settles the performance fee.
+2. **De-risk on a sharp move.** The reactive contract follows the pool's Swap events and measures how far the price travels within a short window. When a move crosses its threshold it requests a de-risk, then waits out a cooldown.
 
-A permissionless `checkpoint()` call covers the same path if Reactive delivery is delayed.
+The callback contract on Unichain is the vault's sentinel. Before pulling liquidity it re-checks, on-chain, that spot is still far from the reference price, so a stale or faulty signal is skipped. Each relay also requires a gas floor, so an under-funded callback reverts instead of reporting success after the hook ran out of gas. The hook's permissionless `checkpoint()` covers the same path if Reactive delivery is delayed.
 
 ### Optional deposit gate
 
-A pluggable gate can restrict who deposits and who can receive shares, for example an allowlist or a token-holding check. Withdrawals are never gated.
+A pluggable gate can restrict who deposits and who can receive shares. Two are included: an owner-managed allowlist, for example for KYC'd LPs, and a token-holding check. Withdrawals never consult the gate.
 
-## Measuring the claim
+## Measuring the claim: a replay on real swaps
 
-A replay harness runs a historical Unichain ETH/USDC swap tape through three curators: a passive wide range, a naive re-centering strategy, and a Hurdl-guarded strategy. It reports, for each:
+[Replay.t.sol](contracts/replay/Replay.t.sol) replays one week of the Unichain ETH/USDC 0.05% v4 pool, from 92,887 real swaps between Nov 19 and Nov 26, 2026. Over the week ETH went from $1,793 to $1,701, with a low of $1,548 and a high of $1,839.
 
-- Return against holding.
-- Fees a curator would collect under a vault-value high-water mark versus Hurdl's alpha mark.
+Each strategy is a separate Hurdl vault with about $360k of capital, in its own pool with $50M of third-party full-range liquidity. Every five-minute step, a trade moves the pool to the real closing price. Round trips then add the rest of the real volume, scaled so each pool earns the same fees per unit of liquidity as the real pool. Every hour each vault checkpoints. Both fee rules are then applied at 20% to the same hourly series: a vault-value (NAV) high-water mark, and Hurdl's alpha mark.
 
-The gap between those two fee lines is how much depositors overpay when managers are paid on market exposure.
+The real week fell 5%. To test a rising market with the same volatility and volume, the harness also runs a **mirrored** tape, the real path reflected upward.
+
+**Mirrored week (ETH +5.4%)**
+
+| Strategy | Vault return | HODL return | Excess vs HODL | Fee, NAV mark | Fee, alpha mark |
+|---|---|---|---|---|---|
+| Passive wide (±20%) | 4.46% | 2.90% | 1.51% | 1.39% | 0.38% |
+| Naive re-centring (±3%) | −1.92% | 2.85% | −4.64% | 2.01% | 0.15% |
+| Hurdl-guarded re-centring (±3%) | 4.33% | 2.94% | 1.33% | 1.79% | 0.50% |
+
+**Real week (ETH −5.1%)**
+
+| Strategy | Vault return | HODL return | Excess vs HODL | Fee, NAV mark | Fee, alpha mark |
+|---|---|---|---|---|---|
+| Passive wide (±20%) | −1.43% | −2.76% | 1.36% | 0.42% | 0.33% |
+| Naive re-centring (±3%) | −4.52% | −2.71% | −1.84% | 0.06% | 0.10% |
+| Hurdl-guarded re-centring (±3%) | −6.94% | −2.79% | −4.26% | 0.02% | 0.09% |
+
+Fees are shown as a share of starting capital. Full tables, including rebalance counts, guardrail blocks and a looser-tolerance variant, are in [results-mirrored.md](contracts/replay/results-mirrored.md) and [results-real.md](contracts/replay/results-real.md). Hourly series are in the matching CSV files.
+
+What the replay shows:
+
+- **A NAV mark pays for market direction.** In the rising week the naive manager lagged holding by 4.64% and would still collect 2.01% of capital under a NAV mark. Under the alpha mark it collects 0.15%, about one thirteenth.
+- **The two rules diverge in both directions.** In the falling week a NAV mark rarely fires, and the alpha mark charged the naive manager slightly more. Neither rule is cheaper by construction. The alpha mark is the one that tracks what the manager controls.
+- **Guardrails change behaviour, not only costs.** The guarded manager beat the naive one by 6 points in the rising week and trailed it by 2.4 points in the falling week. One week of each is not enough to claim guardrails improve returns.
+- **G3 mostly blocks selling into unconfirmed moves.** Blocked rebalances reported an average cost of about 50 bps of NAV, against roughly 2.5 bps of pool fees for the swap itself. The rest is the gap between spot and the lagging reference price. In practice the guarded manager waits until the reference confirms a move before re-centring, which helped in the mirrored path and hurt in the trending real one.
+
+Limits of the replay: one week plus its mirror; no gas costs; the re-centring swap ignores price impact; trades within a five-minute step are aggregated.
+
+Reproduce it:
+
+```bash
+cd contracts
+python3 replay/fetch_tape.py --days 7                        # optional: fetch a fresh tape
+FOUNDRY_PROFILE=replay forge test -vv                        # real tape
+REPLAY_MIRROR=true FOUNDRY_PROFILE=replay forge test -vv     # mirrored tape
+```
+
+## Design decisions
+
+- **Own vault accounting on OpenZeppelin's BaseHook.** OpenZeppelin's `BaseCustomAccounting` makes one liquidity change per call against each user's own position. Hurdl needs pooled shares, and a rebalance that removes liquidity, swaps and re-adds inside one unlock, so it builds on the library's `BaseHook` and `CurrencySettler` instead.
+- **Third-party LPs stay allowed.** If the vault were the pool's only LP, a re-ratio swap would trade against the vault itself.
+- **An in-hook TWAP with spaced observations.** The hook writes an observation before the first swap of each interval, so a price pushed inside a block has no weight in that block's reference. Observations are at least window/48 apart, so swapping dust every block cannot push history out of the 64-slot buffer and stall the vault.
+- **Owner-only pool creation.** Anyone can call `initialize` on a v4 pool key. Hurdl rejects any caller but its owner, so nobody can open the vault's pool at an off-market price.
+- **Everything rounds toward the vault.** Shares are sized from token requirements rounded up, liquidity added on deposit rounds up, and withdrawals round down. Fuzz tests try deposit-withdraw loops and many small withdrawals to extract value, which is how Bunni v2 was drained.
+- **A separate lens.** Read-only views live in [HurdlLens.sol](contracts/src/periphery/HurdlLens.sol), which keeps the hook under the 24 KB contract size limit.
+
+## Trust assumptions and known limits
+
+- The reference price is the hook's own TWAP. A manipulator who holds a price across block boundaries for a meaningful share of the window can move it. The spacing trade-off means one held block can weigh up to 1/48 of the window.
+- The performance fee is settled at every accrual: deposits, withdrawals, rebalances and checkpoints. A gain that reverses after it was charged is not refunded, as with any high-water mark.
+- A configuration change takes effect without first settling the fee at the old rate. The timelock gives depositors the window to leave.
+- Pools with native ETH are not supported. Both currencies must be ERC-20 tokens.
+- A manager bond held as first loss is designed but not built.
+
+## Contracts
+
+| Contract | Chain | Role | Size |
+|---|---|---|---|
+| [HurdlHook](contracts/src/HurdlHook.sol) | Unichain | Hook, vault, alpha ledger, guardrails, roles, timelock | 23.1 KB |
+| [HurdlLens](contracts/src/periphery/HurdlLens.sol) | Unichain | Snapshot, pending fees, deposit preview | 7.7 KB |
+| [HurdlCallback](contracts/src/reactive/HurdlCallback.sol) | Unichain | Reactive callback receiver and the vault's sentinel | 2.4 KB |
+| [HurdlReactive](contracts/src/reactive/HurdlReactive.sol) | Reactive Lasna | CRON checkpoints and the move detector | 3.6 KB |
+| [AllowlistGate](contracts/src/gates/AllowlistGate.sol), [TokenHolderGate](contracts/src/gates/TokenHolderGate.sol) | Unichain | Optional deposit gates | under 1 KB |
+
+## Tests
+
+71 tests across nine suites. All pass.
+
+| Suite | Tests | Covers |
+|---|---|---|
+| [HurdlHook.t.sol](contracts/test/HurdlHook.t.sol) | 33 | Deposits, withdrawals, the alpha fee, each guardrail, sentinel, timelock, pool creation, gates, oracle outage |
+| [HurdlHook.fuzz.t.sol](contracts/test/HurdlHook.fuzz.t.sol) | 3 | Rounding cannot be gamed through deposit-withdraw loops or many small withdrawals |
+| [HurdlInvariant.t.sol](contracts/test/invariant/HurdlInvariant.t.sol) | 5 | Under random actions: tokens back the books, booked liquidity matches the pool, withdrawals never fail, the mark never falls |
+| [AlphaLedger.t.sol](contracts/test/libraries/AlphaLedger.t.sol) | 6 | Fee maths, including a property test that the fee leaves everyone at the new mark |
+| [TwapOracle.t.sol](contracts/test/libraries/TwapOracle.t.sol) | 7 | TWAP maths, same-block manipulation, spacing, ring wrap-around |
+| [HurdlReactive.t.sol](contracts/test/reactive/HurdlReactive.t.sol) | 14 | Subscriptions, CRON and swap handling, the move detector, callback authentication, the gas floor |
+| [HurdlSentinelIntegration.t.sol](contracts/test/HurdlSentinelIntegration.t.sol) | 3 | The real callback contract as a real vault's sentinel |
+
+```bash
+cd contracts
+forge test
+```
+
+## Deployment
+
+The four scripts below were rehearsed end to end on local forks of Unichain Sepolia and Reactive Lasna. The rehearsal covered deposits, trading, checkpoints, a rebalance, and a de-risk callback that pulled liquidity and froze the manager. Each script records addresses in `contracts/deployments/1301.json`.
+
+Fund the deployer with Unichain Sepolia ETH, and with lREACT on Lasna. To get lREACT, send Sepolia ETH to Reactive's faucet contract at `0x9b9BB25f1A81078C544C829c5EB7822d747Cf434`, which pays 100 lREACT per ETH.
+
+```bash
+cd contracts
+forge script script/DeployHurdl.s.sol       --rpc-url unichain_sepolia --broadcast --private-key $PK
+forge script script/DeployReactive.s.sol    --rpc-url lasna            --broadcast --private-key $PK
+forge script script/DeployCallback.s.sol    --rpc-url unichain_sepolia --broadcast --private-key $PK
+forge script script/ConfigureReactive.s.sol --rpc-url lasna            --broadcast --private-key $PK
+```
+
+Then [Demo.s.sol](contracts/script/Demo.s.sol) walks through deposits, trades, checkpoints, rebalances and a sharp move.
+
+| Deployment | Address |
+|---|---|
+| HurdlHook, Unichain Sepolia | not yet deployed |
+| HurdlCallback, Unichain Sepolia | not yet deployed |
+| HurdlReactive, Lasna | not yet deployed |
 
 ## Status
 
-The submission deadline is December 3, 2026. This section is updated as work lands.
+The submission deadline is December 3, 2026.
 
 | Component | Status |
 |---|---|
-| Alpha ledger maths, valuation and TWAP oracle libraries | Written, tests in progress |
-| Hook: vault shares, deposits, withdrawals, rebalancing, guardrails, sentinel, timelock | In progress |
-| Deposit gates | In progress |
-| Reactive contract and Unichain sentinel callback | In progress |
-| Foundry unit, fuzz and invariant tests | In progress |
-| Replay harness and results | Not started |
-| Unichain Sepolia and Lasna deployment | Not started |
-| Frontend | Not started |
+| Hook: vault, alpha ledger, guardrails, sentinel, timelock, gates | Done |
+| Reactive contract and Unichain callback | Done |
+| Unit, fuzz, invariant and integration tests | Done, 71 passing |
+| Replay harness and results | Done |
+| Deployment scripts, rehearsed on forks | Done |
+| Unichain Sepolia and Lasna deployment | Waiting on a funded deployer key |
+| Frontend | In progress |
 
 ## Repository layout
 
 ```
-contracts/   Foundry project: hook, libraries, Reactive contracts, tests, scripts
+contracts/   Foundry project: hook, libraries, Reactive contracts, tests, scripts, replay
 frontend/    Curator and depositor dashboard
 README.md
-```
-
-## Build and test
-
-Requires [Foundry](https://book.getfoundry.sh/).
-
-```bash
-git clone --recurse-submodules <repo-url>
-cd hurdl/contracts
-forge build
-forge test
 ```
 
 ## Built with
 
 - [Uniswap v4](https://docs.uniswap.org/contracts/v4/overview) core and periphery.
 - [OpenZeppelin Uniswap Hooks](https://github.com/OpenZeppelin/uniswap-hooks) v1.2.1.
-- [Reactive Network](https://dev.reactive.network/) contracts on the Lasna testnet.
+- [Reactive Network](https://dev.reactive.network/), using `reactive-lib-omni`, on the Lasna testnet.
 - Target chain: Unichain Sepolia (chain id 1301).
