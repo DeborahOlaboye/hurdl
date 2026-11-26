@@ -205,13 +205,13 @@ The submission deadline is December 3, 2026.
 | Replay harness and results | Done |
 | Deployment scripts, rehearsed on forks | Done |
 | Unichain Sepolia and Lasna deployment | Waiting on a funded deployer key |
-| Frontend | In progress |
+| Frontend (Next.js) | Waiting on design |
 
 ## Repository layout
 
 ```
 contracts/   Foundry project: hook, libraries, Reactive contracts, tests, scripts, replay
-frontend/    Curator and depositor dashboard
+frontend/    Next.js curator and depositor dashboard
 README.md
 ```
 
