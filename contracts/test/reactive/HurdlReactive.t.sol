@@ -253,6 +253,16 @@ contract HurdlCallbackTest is Test {
         assertEq(hook.deRisks(), 1);
     }
 
+    function test_relayRevertsInsteadOfSilentlyFailingWhenStarvedOfGas() public {
+        hook.setDeviation(250);
+        vm.prank(PROXY);
+        (bool ok,) = address(cb).call{gas: 200_000}(
+            abi.encodeCall(HurdlCallback.deRisk, (REACTIVE, int24(0), int24(-350), uint256(350)))
+        );
+        assertFalse(ok, "a starved relay must revert, not report success");
+        assertEq(hook.deRisks(), 0);
+    }
+
     function test_ownerFallback() public {
         cb.ownerDeRisk();
         assertEq(hook.deRisks(), 1);

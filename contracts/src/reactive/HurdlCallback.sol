@@ -17,6 +17,13 @@ import {IHurdlHook} from "../interfaces/IHurdlHook.sol";
 /// Every relay is wrapped in try/catch. Reactive bills failed callbacks too, so a call the hook
 /// rejects should cost gas once, not keep failing.
 contract HurdlCallback is AbstractCallback {
+    /// @notice Gas a relay must have before calling the hook. A checkpoint costs about 200k and
+    /// a de-risk about 280k. Without this floor, a callback sent with too little gas would run
+    /// the hook out of gas inside the try, land in the catch, and report success while doing
+    /// nothing. Gas estimators converge on exactly that limit.
+    uint256 public constant MIN_CHECKPOINT_GAS = 300_000;
+    uint256 public constant MIN_DERISK_GAS = 400_000;
+
     IHurdlHook public immutable hook;
     address public immutable owner;
     uint256 public minDeviationTicks;
@@ -29,6 +36,7 @@ contract HurdlCallback is AbstractCallback {
     event MinDeviationUpdated(uint256 minDeviationTicks);
 
     error OnlyOwner();
+    error InsufficientGas(uint256 available, uint256 required);
 
     /// @param callbackProxy Reactive's callback proxy on this chain.
     /// @param reactiveContract The HurdlReactive contract allowed to send callbacks.
@@ -42,6 +50,7 @@ contract HurdlCallback is AbstractCallback {
     }
 
     function checkpoint(address sender) external onlyServiceProvider onlyCallbackSender(sender) {
+        if (gasleft() < MIN_CHECKPOINT_GAS) revert InsufficientGas(gasleft(), MIN_CHECKPOINT_GAS);
         try hook.checkpoint() returns (bool ok) {
             emit CheckpointRelayed(ok);
         } catch {
@@ -59,6 +68,7 @@ contract HurdlCallback is AbstractCallback {
             emit DeRiskSkipped(fromTick, toTick, moveTicks, deviation);
             return;
         }
+        if (gasleft() < MIN_DERISK_GAS) revert InsufficientGas(gasleft(), MIN_DERISK_GAS);
         try hook.deRisk() {
             emit DeRiskRelayed(fromTick, toTick, moveTicks, deviation);
         } catch {
