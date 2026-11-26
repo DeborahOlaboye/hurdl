@@ -1,0 +1,29 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+# Two compiler versions are in play. The hook builds against OpenZeppelin Uniswap Hooks
+# v1.2.1 and v4-core, whose PoolManager pins 0.8.26. Reactive Network's contract library
+# requires ^0.8.29. With auto-detection each import graph compiles with the newest version
+# its pragmas allow, so nothing that imports PoolManager is ever asked to use 0.8.29.
+auto_detect_solc = true
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+fs_permissions = [{ access = "read-write", path = "./replay" }, { access = "read", path = "./" }]
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 32
+depth = 50
+fail_on_revert = false
+
+[rpc_endpoints]
+unichain_sepolia = "https://sepolia.unichain.org"
+unichain = "https://mainnet.unichain.org"
+lasna = "https://lasna-rpc.rnk.dev/"
