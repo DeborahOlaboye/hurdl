@@ -28,28 +28,38 @@ contract HurdlReactive is AbstractReactive {
     address public immutable owner;
     uint256 public immutable originChainId;
     address public immutable poolManager;
-    uint256 public immutable cronTopic;
     uint24 public immutable moveThresholdTicks;
     uint64 public immutable windowBlocks;
     uint64 public immutable cooldownBlocks;
 
+    /// @notice topic0 of the CRON cadence being followed. Cron bills on every tick, so the owner
+    /// can slow it down when funds are short.
+    uint256 public cronTopic;
     address public callback;
     bytes32 public poolId;
 
-    bool public anchored;
-    int24 public anchorTick;
-    uint256 public anchorBlock;
+    /// @notice Tick range seen in the current window and the one before it. Origin blocks are
+    /// cut into windows of `windowBlocks`, so together they cover at least one full window.
+    uint256 public window;
+    int24 public curMin;
+    int24 public curMax;
+    int24 public prevMin;
+    int24 public prevMax;
+    /// @notice The price in force since the last swap, however long ago that was.
+    int24 public lastTick;
     uint256 public lastTriggerBlock;
 
     uint256 public checkpointsRequested;
     uint256 public deRisksRequested;
 
-    event Configured(address callback, bytes32 poolId);
+    event Configured(address callback, bytes32 poolId, int24 startTick);
+    event CronChanged(uint256 cronTopic);
     event CheckpointRequested(uint256 cronNumber);
     event DeRiskRequested(int24 fromTick, int24 toTick, uint256 moveTicks, uint256 originBlock);
 
     error OnlyOwner();
     error AlreadyConfigured();
+    error InvalidWindow();
 
     /// @param originChainId_ Chain the vault lives on (Unichain Sepolia: 1301).
     /// @param poolManager_ v4 PoolManager on that chain.
@@ -62,6 +72,7 @@ contract HurdlReactive is AbstractReactive {
         uint64 windowBlocks_,
         uint64 cooldownBlocks_
     ) payable {
+        if (windowBlocks_ == 0) revert InvalidWindow();
         owner = msg.sender;
         originChainId = originChainId_;
         poolManager = poolManager_;
@@ -75,13 +86,31 @@ contract HurdlReactive is AbstractReactive {
     /// @notice Point the contract at the callback contract and the vault's pool, once.
     /// @dev Separate from the constructor because the callback contract on Unichain is deployed
     /// after this one: it needs this contract's address to authenticate callbacks.
-    function configure(address callback_, bytes32 poolId_) external {
+    /// @param startTick The pool's tick now, so even the first swap has a price to be measured
+    /// against.
+    function configure(address callback_, bytes32 poolId_, int24 startTick) external {
         if (msg.sender != owner) revert OnlyOwner();
         if (callback != address(0)) revert AlreadyConfigured();
         callback = callback_;
         poolId = poolId_;
+        _resetRange(startTick);
         SYSTEM.subscribe(originChainId, poolManager, SWAP_TOPIC, uint256(poolId_), REACTIVE_IGNORE, REACTIVE_IGNORE);
-        emit Configured(callback_, poolId_);
+        emit Configured(callback_, poolId_, startTick);
+    }
+
+    /// @notice Follow a different CRON cadence.
+    function setCron(uint256 cronTopic_) external {
+        if (msg.sender != owner) revert OnlyOwner();
+        SYSTEM.unsubscribe(block.chainid, CRON_SOURCE, cronTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(block.chainid, CRON_SOURCE, cronTopic_, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        cronTopic = cronTopic_;
+        emit CronChanged(cronTopic_);
+    }
+
+    /// @notice Take back unspent funds, for example when moving to a new version.
+    function withdraw(uint256 amount) external {
+        if (msg.sender != owner) revert OnlyOwner();
+        _pay(payable(owner), amount);
     }
 
     /// @inheritdoc IReactive
@@ -104,28 +133,44 @@ contract HurdlReactive is AbstractReactive {
         }
     }
 
-    /// @dev Measures each swap's tick against an anchor that resets once per window. A move
-    /// past the threshold inside the window requests one de-risk, then waits out the cooldown.
+    /// @dev Measures each swap against the highest and lowest tick of the current and previous
+    /// windows. A window opens at the last known price, not at the price of its first swap: a
+    /// quiet spell must not let a crash made by one swap become its own baseline.
     function _onSwap(int24 tick, uint256 blockNumber) internal {
-        if (!anchored || blockNumber > anchorBlock + windowBlocks) {
-            anchored = true;
-            anchorTick = tick;
-            anchorBlock = blockNumber;
-            return;
+        uint256 w = blockNumber / windowBlocks;
+        if (w > window) {
+            // After a gap of more than one window, the last price is all the previous one saw.
+            (prevMin, prevMax) = w == window + 1 ? (curMin, curMax) : (lastTick, lastTick);
+            (curMin, curMax) = (lastTick, lastTick);
+            window = w;
         }
 
-        int256 d = int256(tick) - int256(anchorTick);
-        uint256 move = uint256(d >= 0 ? d : -d);
+        int24 low = prevMin < curMin ? prevMin : curMin;
+        int24 high = prevMax > curMax ? prevMax : curMax;
+        int256 drop = int256(high) - int256(tick);
+        int256 rise = int256(tick) - int256(low);
+        (int24 from, uint256 move) = drop >= rise ? (high, _positive(drop)) : (low, _positive(rise));
+
+        if (tick < curMin) curMin = tick;
+        if (tick > curMax) curMax = tick;
+        lastTick = tick;
+
         if (move < moveThresholdTicks) return;
         if (lastTriggerBlock != 0 && blockNumber < lastTriggerBlock + cooldownBlocks) return;
 
         lastTriggerBlock = blockNumber;
         deRisksRequested++;
-        _request(abi.encodeWithSignature("deRisk(address,int24,int24,uint256)", address(0), anchorTick, tick, move));
-        emit DeRiskRequested(anchorTick, tick, move, blockNumber);
+        _request(abi.encodeWithSignature("deRisk(address,int24,int24,uint256)", address(0), from, tick, move));
+        emit DeRiskRequested(from, tick, move, blockNumber);
+        _resetRange(tick);
+    }
 
-        anchorTick = tick;
-        anchorBlock = blockNumber;
+    function _resetRange(int24 tick) internal {
+        (curMin, curMax, prevMin, prevMax, lastTick) = (tick, tick, tick, tick, tick);
+    }
+
+    function _positive(int256 x) internal pure returns (uint256) {
+        return x > 0 ? uint256(x) : 0;
     }
 
     /// @dev The first argument of every payload is a placeholder. Reactive Network overwrites

@@ -80,8 +80,8 @@ contract ReplayTest is Test, Deployers {
     uint256 constant PERF_FEE_BPS = 2000;
     uint256 constant DEPOSIT_ETH = 100e18;
     /// Third-party full-range liquidity in each replay pool, in USDC. Re-ratio swaps trade against
-    /// it, so it sets their price impact. EXT_USDC overrides it for sensitivity runs.
-    uint256 internal EXTERNAL_VALUE_USDC = vm.envOr("EXT_USDC", uint256(50_000_000)) * 1e6;
+    /// it, so it sets their price impact; at this depth results have converged. EXT_USDC overrides it.
+    uint256 internal EXTERNAL_VALUE_USDC = vm.envOr("EXT_USDC", uint256(5_000_000_000)) * 1e6;
 
     string constant TAPE = "replay/tape-unichain-eth-usdc.csv";
     /// REPLAY_MIRROR=true reflects the price path around its starting tick: the same real
@@ -329,7 +329,7 @@ contract ReplayTest is Test, Deployers {
             ". Fees are 20% performance fees applied hourly, as a share of starting capital.\n\n"
         );
         // Sensitivity runs print to the console only, so they cannot replace the published results.
-        if (EXTERNAL_VALUE_USDC != 50_000_000e6) return;
+        if (EXTERNAL_VALUE_USDC != 5_000_000_000e6) return;
         string memory mode = mirror ? "mirrored" : "real";
         vm.writeFile(string.concat("replay/results-", mode, ".md"), string.concat(header, md));
         vm.writeFile(string.concat("replay/series-", mode, ".csv"), csv);

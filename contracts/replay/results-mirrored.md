@@ -3,6 +3,6 @@ Mirrored tape (the real path reflected upward): 2016 five-minute steps of the Un
 | Strategy | Vault return | HODL return | Excess vs HODL | Fee, NAV mark | Fee, alpha mark | Rebalances | Blocked attempts: spot / cost / too soon / other |
 |---|---|---|---|---|---|---|---|
 | Passive wide (+/-20%) | 4.46% | 2.90% | 1.51% | 1.39% | 0.38% | 0 | 0 / 0 / 0 / 0 |
-| Naive re-centring (+/-3%) | -1.92% | 2.85% | -4.64% | 2.01% | 0.15% | 14 | 0 / 0 / 0 / 0 |
-| Hurdl-guarded re-centring (+/-3%), 2 bp cost slack | 4.33% | 2.94% | 1.33% | 1.79% | 0.50% | 10 | 0 / 43 / 22 / 0 |
-| Hurdl-guarded re-centring (+/-3%), 10 bp cost slack | 4.37% | 2.94% | 1.38% | 1.79% | 0.50% | 10 | 0 / 41 / 22 / 0 |
+| Naive re-centring (+/-3%) | 0.39% | 2.85% | -2.38% | 1.94% | 0.14% | 14 | 0 / 0 / 0 / 0 |
+| Hurdl-guarded re-centring (+/-3%), 2 bp cost slack | 0.49% | 2.94% | -2.39% | 1.68% | 0.16% | 14 | 0 / 1 / 18 / 0 |
+| Hurdl-guarded re-centring (+/-3%), 10 bp cost slack | 0.49% | 2.94% | -2.39% | 1.68% | 0.16% | 14 | 0 / 1 / 18 / 0 |

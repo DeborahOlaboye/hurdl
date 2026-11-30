@@ -2,8 +2,8 @@ import { Fragment } from "react";
 import s from "./landing.module.css";
 
 const ITEMS = [
-  "92,887 real swaps replayed",
-  "71 tests passing",
+  "92,887 real swaps on the tape",
+  "78 tests passing",
   "5 on-chain guardrails",
   "0 ways to block an exit",
   "Reactive Network automation",

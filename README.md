@@ -72,8 +72,8 @@ A deviation guard also applies to deposits and rebalances, before and after the 
 
 A reactive contract on Reactive Network's Lasna testnet drives two callbacks into Unichain Sepolia:
 
-1. **Checkpoint on a schedule.** A Cron1000 subscription, roughly every 17 minutes, triggers a checkpoint that collects swap fees and settles the performance fee.
-2. **De-risk on a sharp move.** The reactive contract follows the pool's Swap events and measures how far the price travels within a short window. When a move crosses its threshold it requests a de-risk, then waits out a cooldown.
+1. **Checkpoint on a schedule.** A CRON subscription triggers a checkpoint that collects swap fees and settles the performance fee.
+2. **De-risk on a sharp move.** The reactive contract follows the pool's Swap events and compares each one with the highest and lowest tick of the current and previous windows. The last known price carries across quiet spells, so a crash made by a single swap is measured too. When a move crosses the threshold it requests a de-risk, then waits out a cooldown.
 
 The callback contract on Unichain is the vault's sentinel. Before pulling liquidity it re-checks, on-chain, that spot is still far from the reference price, so a stale or faulty signal is skipped. Each relay also requires a gas floor, so an under-funded callback reverts instead of reporting success after the hook ran out of gas. The hook's permissionless `checkpoint()` covers the same path if Reactive delivery is delayed.
 
@@ -85,7 +85,7 @@ A pluggable gate can restrict who deposits and who can receive shares. Two are i
 
 [Replay.t.sol](contracts/replay/Replay.t.sol) replays one week of the Unichain ETH/USDC 0.05% v4 pool. The tape aggregates 92,887 real swaps between Nov 19 and Nov 26, 2026 into 2,016 five-minute steps; individual swaps are not replayed one by one. Over the week ETH went from $1,793 to $1,701, with a low of $1,548 and a high of $1,839.
 
-Each strategy is a separate Hurdl vault with about $360k of capital, in its own pool with $50M of third-party full-range liquidity. Every five-minute step, a trade moves the pool to the real closing price. Round trips then add the rest of the real volume, scaled so each pool earns the same fees per unit of liquidity as the real pool. Every hour each vault checkpoints. Both fee rules are then applied at 20% to the same hourly series: a vault-value (NAV) high-water mark, and Hurdl's alpha mark.
+Each strategy is a separate Hurdl vault with about $360k of capital, in its own pool with $5B of third-party full-range liquidity. That depth is an assumption: it makes the price impact of the vault's own swaps negligible, and results no longer change beyond it. Every five-minute step, a trade moves the pool to the real closing price. Round trips then add the rest of the real volume, scaled so each pool earns the same fees per unit of liquidity as the real pool. Every hour each vault checkpoints. Both fee rules are then applied at 20% to the same hourly series: a vault-value (NAV) high-water mark, and Hurdl's alpha mark.
 
 The real week fell 5%. To test a rising market with the same volatility and volume, the harness also runs a **mirrored** tape, the real path reflected upward.
 
@@ -94,35 +94,36 @@ The real week fell 5%. To test a rising market with the same volatility and volu
 | Strategy | Vault return | HODL return | Excess vs HODL | Fee, NAV mark | Fee, alpha mark |
 |---|---|---|---|---|---|
 | Passive wide (±20%) | 4.46% | 2.90% | 1.51% | 1.39% | 0.38% |
-| Naive re-centring (±3%) | −1.92% | 2.85% | −4.64% | 2.01% | 0.15% |
-| Hurdl-guarded re-centring (±3%) | 4.33% | 2.94% | 1.33% | 1.79% | 0.50% |
+| Naive re-centring (±3%) | 0.39% | 2.85% | −2.38% | 1.94% | 0.14% |
+| Hurdl-guarded re-centring (±3%) | 0.49% | 2.94% | −2.39% | 1.68% | 0.16% |
 
 **Real week (ETH −5.1%)**
 
 | Strategy | Vault return | HODL return | Excess vs HODL | Fee, NAV mark | Fee, alpha mark |
 |---|---|---|---|---|---|
 | Passive wide (±20%) | −1.43% | −2.76% | 1.36% | 0.42% | 0.33% |
-| Naive re-centring (±3%) | −4.52% | −2.71% | −1.84% | 0.06% | 0.10% |
-| Hurdl-guarded re-centring (±3%) | −6.94% | −2.79% | −4.26% | 0.02% | 0.09% |
+| Naive re-centring (±3%) | −4.48% | −2.71% | −1.80% | 0.02% | 0.11% |
+| Hurdl-guarded re-centring (±3%) | −5.80% | −2.79% | −3.10% | 0.02% | 0.12% |
 
 Fees are shown as a share of starting capital. Full tables, including rebalance counts, guardrail blocks and a looser-tolerance variant, are in [results-mirrored.md](contracts/replay/results-mirrored.md) and [results-real.md](contracts/replay/results-real.md). Hourly series are in the matching CSV files.
 
 What the replay shows:
 
-- **A NAV mark pays for market direction.** In the rising week the naive manager lagged holding and would still collect about 2% of capital under a NAV mark. Under the alpha mark it collects about 0.15%. This gap holds at every pool depth tested.
-- **The two rules diverge in both directions.** In the falling week a NAV mark rarely fires, and the alpha mark charged the naive manager slightly more. Neither rule is cheaper by construction. The alpha mark is the one that tracks what the manager controls.
-- **The replay does not show that guardrails improve returns.** The guarded manager's lead in the rising week appears only at the $50M default depth. In deeper pools it matches the naive manager there, and it trails in the real week at every depth.
-- **G3 blocks are not mainly pool fees.** Blocked rebalances reported an average cost of 50 to 54 bps of NAV at the default depth and 29 to 44 bps in deeper pools, against roughly 2.5 bps of pool fees. So price impact explains part of it. The gap between spot and the lagging reference price is the likely remainder, but the harness does not separate the two.
+- **A NAV mark pays for market direction.** In the rising week the naive manager lagged holding by 2.38% and would still collect 1.94% of capital under a NAV mark. Under the alpha mark it collects 0.14%. The gap holds at every pool depth tested.
+- **The two rules diverge in both directions.** In the falling week a NAV mark rarely fires, and the alpha mark charged both active managers more. An alpha mark can also charge a manager who ends the week behind, for gains made earlier in it.
+- **The replay does not show that guardrails improve returns.** The guarded manager matched the naive one in the rising week and trailed it in the real week.
+- **G3 blocks track price impact.** At $50M of depth G3 blocked 45 attempts in the real week and 43 in the mirrored one. At $5B it blocked 3 and 1.
 
-**Sensitivity to pool depth.** Re-ratio swaps trade inside the replay pool, so the depth of third-party liquidity decides how much they cost. The tables above use $50M. Excess return against HODL at other depths:
+**Sensitivity to pool depth.** Re-ratio swaps trade inside the replay pool, so third-party depth decides what they cost. Excess return against HODL:
 
 | Third-party liquidity | Naive, mirrored | Guarded, mirrored | Naive, real | Guarded, real |
 |---|---|---|---|---|
-| $50M (tables above) | −4.64% | +1.33% | −1.84% | −4.26% |
+| $50M | −4.64% | +1.33% | −1.84% | −4.26% |
 | $500M | −2.56% | −2.38% | −1.72% | −3.09% |
-| $5B | −2.38% | −2.39% | −1.80% | −3.10% |
+| $5B (tables above) | −2.38% | −2.39% | −1.80% | −3.10% |
+| $50B | −2.35% | −2.39% | −1.81% | −3.10% |
 
-Roughly half of the naive manager's −4.64% is the price impact of its own swaps. Its fees barely move: in the mirrored week, 2.01%, 1.95% and 1.94% under the NAV mark against 0.15%, 0.13% and 0.14% under the alpha mark.
+An earlier version of this README published the $50M row and said the guarded manager beat the naive one by 6 points. That lead came from the naive manager's own price impact and does not survive deeper pools. The naive manager's fees in the mirrored week barely move with depth: 2.01%, 1.95%, 1.94% and 1.93% under the NAV mark, against 0.15%, 0.13%, 0.14% and 0.15% under the alpha mark.
 
 Limits of the replay: one week plus its mirror; no gas costs; re-ratio swaps are sized without allowing for price impact but do pay it; they cannot route to other venues as a real manager would; swaps within a five-minute step are aggregated, and the rest of a step's volume is modelled as round trips.
 
@@ -133,7 +134,7 @@ cd contracts
 python3 replay/fetch_tape.py --days 7                        # optional: fetch a fresh tape
 FOUNDRY_PROFILE=replay forge test -vv                        # real tape
 REPLAY_MIRROR=true FOUNDRY_PROFILE=replay forge test -vv     # mirrored tape
-EXT_USDC=500000000 FOUNDRY_PROFILE=replay forge test -vv     # deeper pools, console only
+EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, console only
 ```
 
 ## Design decisions
@@ -150,7 +151,6 @@ EXT_USDC=500000000 FOUNDRY_PROFILE=replay forge test -vv     # deeper pools, con
 - The reference price is the hook's own TWAP. A manipulator who holds a price across block boundaries for a meaningful share of the window can move it. The spacing trade-off means one held block can weigh up to 1/48 of the window.
 - The performance fee is settled at every accrual: deposits, withdrawals, rebalances and checkpoints. A gain that reverses after it was charged is not refunded, as with any high-water mark.
 - A configuration change takes effect without first settling the fee at the old rate. The timelock gives depositors the window to leave.
-- The move detector has a blind spot. The first swap after a quiet window becomes its new anchor, so a crash made by that one swap is not detected. This was observed on testnet.
 - G3 allows a small loss per rebalance even when no fees were earned: 2 bps of NAV in the live configuration. With its 10-minute cooldown, a hostile curator could lose depositors up to about 2.9% a day within the guardrails.
 - The invariant suite does not yet measure how often its random rebalances succeed, so its coverage of rebalancing is unproven.
 - Pools with native ETH are not supported. Both currencies must be ERC-20 tokens.
@@ -163,12 +163,12 @@ EXT_USDC=500000000 FOUNDRY_PROFILE=replay forge test -vv     # deeper pools, con
 | [HurdlHook](contracts/src/HurdlHook.sol) | Unichain | Hook, vault, alpha ledger, guardrails, roles, timelock | 23.1 KB |
 | [HurdlLens](contracts/src/periphery/HurdlLens.sol) | Unichain | Snapshot, pending fees, deposit preview | 7.7 KB |
 | [HurdlCallback](contracts/src/reactive/HurdlCallback.sol) | Unichain | Reactive callback receiver and the vault's sentinel | 2.4 KB |
-| [HurdlReactive](contracts/src/reactive/HurdlReactive.sol) | Reactive Lasna | CRON checkpoints and the move detector | 3.6 KB |
+| [HurdlReactive](contracts/src/reactive/HurdlReactive.sol) | Reactive Lasna | CRON checkpoints and the move detector | 4.8 KB |
 | [AllowlistGate](contracts/src/gates/AllowlistGate.sol), [TokenHolderGate](contracts/src/gates/TokenHolderGate.sol) | Unichain | Optional deposit gates | under 1 KB |
 
 ## Tests
 
-71 tests across nine suites. All pass.
+78 tests across nine suites. All pass.
 
 | Suite | Tests | Covers |
 |---|---|---|
@@ -177,7 +177,7 @@ EXT_USDC=500000000 FOUNDRY_PROFILE=replay forge test -vv     # deeper pools, con
 | [HurdlInvariant.t.sol](contracts/test/invariant/HurdlInvariant.t.sol) | 5 | Under random actions: tokens back the books, booked liquidity matches the pool, withdrawals never fail, the mark never falls |
 | [AlphaLedger.t.sol](contracts/test/libraries/AlphaLedger.t.sol) | 6 | Fee maths, including a property test that the fee leaves everyone at the new mark |
 | [TwapOracle.t.sol](contracts/test/libraries/TwapOracle.t.sol) | 7 | TWAP maths, same-block manipulation, spacing, ring wrap-around |
-| [HurdlReactive.t.sol](contracts/test/reactive/HurdlReactive.t.sol) | 14 | Subscriptions, CRON and swap handling, the move detector, callback authentication, the gas floor |
+| [HurdlReactive.t.sol](contracts/test/reactive/HurdlReactive.t.sol) | 21 | Subscriptions, CRON and swap handling, the move detector, callback authentication, the gas floor |
 | [HurdlSentinelIntegration.t.sol](contracts/test/HurdlSentinelIntegration.t.sol) | 3 | The real callback contract as a real vault's sentinel |
 
 ```bash
@@ -187,7 +187,7 @@ forge test
 
 ## Deployment
 
-The four scripts below were rehearsed end to end on local forks of Unichain Sepolia and Reactive Lasna. The rehearsal covered deposits, trading, checkpoints, a rebalance, and a de-risk callback that pulled liquidity and froze the manager. Each script records addresses in `contracts/deployments/1301.json`.
+The first versions of the four scripts below were rehearsed end to end on local forks of Unichain Sepolia and Reactive Lasna. The rehearsal covered deposits, trading, checkpoints, a rebalance, and a de-risk callback that pulled liquidity and froze the manager. Each script records addresses in `contracts/deployments/1301.json`.
 
 Fund the deployer with Unichain Sepolia ETH, and with lREACT on Lasna. To get lREACT, send Sepolia ETH to Reactive's faucet contract at `0x9b9BB25f1A81078C544C829c5EB7822d747Cf434`, which pays 100 lREACT per ETH.
 
@@ -196,7 +196,7 @@ cd contracts
 forge script script/DeployHurdl.s.sol       --rpc-url unichain_sepolia --broadcast --private-key $PK
 forge script script/DeployReactive.s.sol    --rpc-url lasna            --broadcast --private-key $PK
 forge script script/DeployCallback.s.sol    --rpc-url unichain_sepolia --broadcast --private-key $PK
-forge script script/ConfigureReactive.s.sol --rpc-url lasna            --broadcast --private-key $PK
+START_TICK=<pool tick> forge script script/ConfigureReactive.s.sol --rpc-url lasna --broadcast --private-key $PK
 ```
 
 Then [Demo.s.sol](contracts/script/Demo.s.sol) walks through deposits, trades, checkpoints, rebalances and a sharp move.
@@ -221,7 +221,7 @@ The submission deadline is December 3, 2026.
 |---|---|
 | Hook: vault, alpha ledger, guardrails, sentinel, timelock, gates | Done |
 | Reactive contract and Unichain callback | Done |
-| Unit, fuzz, invariant and integration tests | Done, 71 passing |
+| Unit, fuzz, invariant and integration tests | Done, 78 passing |
 | Replay harness and results | Done |
 | Deployment scripts, rehearsed on forks | Done |
 | Unichain Sepolia: hook, lens and pool | Live; deposit, trades, fee checkpoint and rebalance run |

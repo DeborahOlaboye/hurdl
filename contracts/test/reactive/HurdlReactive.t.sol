@@ -21,6 +21,7 @@ contract MockSystem {
     }
 
     Sub[] public subs;
+    Sub[] public unsubs;
     ISystemContract.CallbackConfiguration_V_1_0[] internal _callbacks;
 
     receive() external payable {}
@@ -33,7 +34,9 @@ contract MockSystem {
         subs.push(Sub(chainId, target, topic0, topic1));
     }
 
-    function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external {}
+    function unsubscribe(uint256 chainId, address target, uint256 topic0, uint256 topic1, uint256, uint256) external {
+        unsubs.push(Sub(chainId, target, topic0, topic1));
+    }
 
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory config) external {
         _callbacks.push(config);
@@ -105,7 +108,7 @@ contract HurdlReactiveTest is Test {
         assertEq(target, CRON_SOURCE);
         assertEq(topic0, CRON1000);
 
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
         assertEq(system.subCount(), 2);
         uint256 topic1;
         (chainId, target, topic0, topic1) = system.subs(1);
@@ -118,21 +121,21 @@ contract HurdlReactiveTest is Test {
     function test_configure_onlyOwnerAndOnce() public {
         vm.prank(address(0xBAD));
         vm.expectRevert(HurdlReactive.OnlyOwner.selector);
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
 
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
         vm.expectRevert(HurdlReactive.AlreadyConfigured.selector);
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
     }
 
     function test_react_onlySystem() public {
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
         vm.expectRevert();
         rc.react(_cron(1));
     }
 
     function test_cronRequestsCheckpointCallback() public {
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
         vm.prank(SYSTEM);
         rc.react(_cron(42));
 
@@ -144,7 +147,7 @@ contract HurdlReactiveTest is Test {
     }
 
     function test_smallMovesDoNotTrigger() public {
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
         _swapAt(0, 1000);
         _swapAt(150, 1010);
         _swapAt(-120, 1020);
@@ -152,8 +155,8 @@ contract HurdlReactiveTest is Test {
     }
 
     function test_sharpMoveRequestsDeRisk_thenCoolsDown() public {
-        rc.configure(CALLBACK, POOL_ID);
-        _swapAt(0, 1000); // anchor
+        rc.configure(CALLBACK, POOL_ID, 0);
+        _swapAt(0, 1000);
         _swapAt(-350, 1030); // 350 ticks in 30 blocks
         assertEq(system.callbackCount(), 1);
         assertEq(
@@ -164,21 +167,94 @@ contract HurdlReactiveTest is Test {
         _swapAt(100, 1040); // another big move, inside the cooldown
         assertEq(system.callbackCount(), 1);
 
-        _swapAt(500, 1090); // past the cooldown, still in the new anchor's window
+        _swapAt(500, 1090); // past the cooldown
         assertEq(system.callbackCount(), 2);
     }
 
-    function test_slowDriftResetsAnchor() public {
-        rc.configure(CALLBACK, POOL_ID);
-        _swapAt(0, 1000);
-        _swapAt(200, 1090);
-        _swapAt(400, 1200); // outside the window: becomes the new anchor
-        _swapAt(600, 1250); // 200 from the new anchor
+    /// Seen on testnet with the first version: after a quiet spell, the crash itself became the
+    /// baseline and nothing fired.
+    function test_singleSwapCrashAfterQuietSpellTriggers() public {
+        rc.configure(CALLBACK, POOL_ID, 0);
+        _swapAt(10, 1000);
+        _swapAt(-400, 50_000);
+        assertEq(system.callbackCount(), 1);
+    }
+
+    function test_veryFirstSwapIsMeasuredAgainstTheStartTick() public {
+        rc.configure(CALLBACK, POOL_ID, 80_040);
+        _swapAt(79_640, 5);
+        assertEq(system.callbackCount(), 1);
+    }
+
+    function test_moveSplitAcrossAWindowBoundaryTriggers() public {
+        rc.configure(CALLBACK, POOL_ID, 0);
+        _swapAt(-160, 1095);
+        assertEq(system.callbackCount(), 0);
+        _swapAt(-320, 1105);
+        assertEq(system.callbackCount(), 1);
+    }
+
+    function test_slowDriftDoesNotTrigger() public {
+        rc.configure(CALLBACK, POOL_ID, 0);
+        int24 tick = 0;
+        for (uint256 b = 1000; b < 3000; b += 50) {
+            tick -= 40; // 80 ticks per window, far past the threshold in total
+            _swapAt(tick, b);
+        }
         assertEq(system.callbackCount(), 0);
     }
 
+    /// Dust swaps cannot push the earlier price out of memory.
+    function test_spamCannotHideAMove() public {
+        rc.configure(CALLBACK, POOL_ID, 0);
+        for (uint256 i = 0; i < 200; i++) {
+            _swapAt(int24(int256(i % 2)), 1000 + i / 4);
+        }
+        _swapAt(-350, 1060);
+        assertEq(system.callbackCount(), 1);
+    }
+
+    /// However swaps are spaced, a one-swap move of at least the threshold always fires.
+    function testFuzz_oneSwapMoveAlwaysTriggers(uint32 gap, int24 start, uint16 size, bool up) public {
+        start = int24(bound(int256(start), -500_000, 500_000));
+        int24 d = int24(int256(bound(uint256(size), 300, 20_000)));
+        rc.configure(CALLBACK, POOL_ID, start);
+        _swapAt(start, 1000);
+        _swapAt(up ? start + d : start - d, 1000 + uint256(gap));
+        assertEq(system.callbackCount(), 1);
+    }
+
+    function test_setCron_swapsSubscription() public {
+        uint256 cron10000 = 0xd214e1d84db704ed42d37f538ea9bf71e44ba28bc1cc088b2f5deca654677a56;
+        vm.prank(address(0xBAD));
+        vm.expectRevert(HurdlReactive.OnlyOwner.selector);
+        rc.setCron(cron10000);
+
+        rc.configure(CALLBACK, POOL_ID, 0);
+        rc.setCron(cron10000);
+        (,, uint256 dropped,) = system.unsubs(0);
+        assertEq(dropped, CRON1000);
+        vm.prank(SYSTEM);
+        rc.react(_cron(1)); // the old cadence is ignored now
+        assertEq(system.callbackCount(), 0);
+        assertEq(rc.cronTopic(), cron10000);
+    }
+
+    function test_withdraw_onlyOwner() public {
+        address owner = makeAddr("owner");
+        vm.prank(owner);
+        HurdlReactive r = new HurdlReactive(ORIGIN, POOL_MANAGER, CRON1000, 300, 100, 50);
+        vm.deal(address(r), 2 ether);
+        vm.prank(address(0xBAD));
+        vm.expectRevert(HurdlReactive.OnlyOwner.selector);
+        r.withdraw(1 ether);
+        vm.prank(owner);
+        r.withdraw(1.5 ether);
+        assertEq(owner.balance, 1.5 ether);
+    }
+
     function test_ignoresOtherPools() public {
-        rc.configure(CALLBACK, POOL_ID);
+        rc.configure(CALLBACK, POOL_ID, 0);
         _swapAtPool(keccak256("other"), 0, 1000);
         _swapAtPool(keccak256("other"), 5000, 1001);
         assertEq(system.callbackCount(), 0);

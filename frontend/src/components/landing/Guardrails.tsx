@@ -74,7 +74,7 @@ export function Guardrails() {
           <div className={s.node}>
             <div className={s.nodeChain}>LASNA</div>
             <div className={s.nodeName}>HurdlReactive</div>
-            <div className={s.nodeDesc}>CRON every ~17 min + move detector</div>
+            <div className={s.nodeDesc}>CRON schedule + move detector</div>
             <div className={s.flowLine} aria-hidden />
           </div>
           <div className={s.node}>

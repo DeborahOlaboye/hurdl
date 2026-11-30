@@ -36,7 +36,7 @@ export function Replay() {
         </div>
       </div>
       <p className={s.replayIntro}>
-        Unichain ETH/USDC 0.05%, Nov 19–26, 2026. Three $360k Hurdl vaults; both fee rules at 20% on the same hourly
+        Unichain ETH/USDC 0.05%, Nov 19–26, 2026, with swaps aggregated into five-minute steps. Three $360k Hurdl vaults; both fee rules at 20% on the same hourly
         series. The rising week is the real path mirrored upward.
       </p>
 
@@ -85,8 +85,8 @@ export function Replay() {
         <p className={s.takeawayBody}>{TAKEAWAY[tape].body}</p>
       </div>
       <p className={s.footnote}>
-        Fees as a share of starting capital. Limits: one week plus its mirror; no gas; the re-centring swap ignores price
-        impact.
+        Fees as a share of starting capital. Limits: one week plus its mirror; no gas; pools deep enough
+        that price impact is negligible. In shallower pools active managers’ returns change; the fee gap does not.
       </p>
     </section>
   );
