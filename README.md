@@ -83,7 +83,7 @@ A pluggable gate can restrict who deposits and who can receive shares. Two are i
 
 ## Measuring the claim: a replay on real swaps
 
-[Replay.t.sol](contracts/replay/Replay.t.sol) replays one week of the Unichain ETH/USDC 0.05% v4 pool, from 92,887 real swaps between Nov 19 and Nov 26, 2026. Over the week ETH went from $1,793 to $1,701, with a low of $1,548 and a high of $1,839.
+[Replay.t.sol](contracts/replay/Replay.t.sol) replays one week of the Unichain ETH/USDC 0.05% v4 pool. The tape aggregates 92,887 real swaps between Nov 19 and Nov 26, 2026 into 2,016 five-minute steps; individual swaps are not replayed one by one. Over the week ETH went from $1,793 to $1,701, with a low of $1,548 and a high of $1,839.
 
 Each strategy is a separate Hurdl vault with about $360k of capital, in its own pool with $50M of third-party full-range liquidity. Every five-minute step, a trade moves the pool to the real closing price. Round trips then add the rest of the real volume, scaled so each pool earns the same fees per unit of liquidity as the real pool. Every hour each vault checkpoints. Both fee rules are then applied at 20% to the same hourly series: a vault-value (NAV) high-water mark, and Hurdl's alpha mark.
 
@@ -109,12 +109,22 @@ Fees are shown as a share of starting capital. Full tables, including rebalance 
 
 What the replay shows:
 
-- **A NAV mark pays for market direction.** In the rising week the naive manager lagged holding by 4.64% and would still collect 2.01% of capital under a NAV mark. Under the alpha mark it collects 0.15%, about one thirteenth.
+- **A NAV mark pays for market direction.** In the rising week the naive manager lagged holding and would still collect about 2% of capital under a NAV mark. Under the alpha mark it collects about 0.15%. This gap holds at every pool depth tested.
 - **The two rules diverge in both directions.** In the falling week a NAV mark rarely fires, and the alpha mark charged the naive manager slightly more. Neither rule is cheaper by construction. The alpha mark is the one that tracks what the manager controls.
-- **Guardrails change behaviour, not only costs.** The guarded manager beat the naive one by 6 points in the rising week and trailed it by 2.4 points in the falling week. One week of each is not enough to claim guardrails improve returns.
-- **G3 mostly blocks selling into unconfirmed moves.** Blocked rebalances reported an average cost of about 50 bps of NAV, against roughly 2.5 bps of pool fees for the swap itself. The rest is the gap between spot and the lagging reference price. In practice the guarded manager waits until the reference confirms a move before re-centring, which helped in the mirrored path and hurt in the trending real one.
+- **The replay does not show that guardrails improve returns.** The guarded manager's lead in the rising week appears only at the $50M default depth. In deeper pools it matches the naive manager there, and it trails in the real week at every depth.
+- **G3 blocks are not mainly pool fees.** Blocked rebalances reported an average cost of 50 to 54 bps of NAV at the default depth and 29 to 44 bps in deeper pools, against roughly 2.5 bps of pool fees. So price impact explains part of it. The gap between spot and the lagging reference price is the likely remainder, but the harness does not separate the two.
 
-Limits of the replay: one week plus its mirror; no gas costs; the re-centring swap ignores price impact; trades within a five-minute step are aggregated.
+**Sensitivity to pool depth.** Re-ratio swaps trade inside the replay pool, so the depth of third-party liquidity decides how much they cost. The tables above use $50M. Excess return against HODL at other depths:
+
+| Third-party liquidity | Naive, mirrored | Guarded, mirrored | Naive, real | Guarded, real |
+|---|---|---|---|---|
+| $50M (tables above) | −4.64% | +1.33% | −1.84% | −4.26% |
+| $500M | −2.56% | −2.38% | −1.72% | −3.09% |
+| $5B | −2.38% | −2.39% | −1.80% | −3.10% |
+
+Roughly half of the naive manager's −4.64% is the price impact of its own swaps. Its fees barely move: in the mirrored week, 2.01%, 1.95% and 1.94% under the NAV mark against 0.15%, 0.13% and 0.14% under the alpha mark.
+
+Limits of the replay: one week plus its mirror; no gas costs; re-ratio swaps are sized without allowing for price impact but do pay it; they cannot route to other venues as a real manager would; swaps within a five-minute step are aggregated, and the rest of a step's volume is modelled as round trips.
 
 Reproduce it:
 
@@ -123,6 +133,7 @@ cd contracts
 python3 replay/fetch_tape.py --days 7                        # optional: fetch a fresh tape
 FOUNDRY_PROFILE=replay forge test -vv                        # real tape
 REPLAY_MIRROR=true FOUNDRY_PROFILE=replay forge test -vv     # mirrored tape
+EXT_USDC=500000000 FOUNDRY_PROFILE=replay forge test -vv     # deeper pools, console only
 ```
 
 ## Design decisions
@@ -189,7 +200,8 @@ Then [Demo.s.sol](contracts/script/Demo.s.sol) walks through deposits, trades, c
 
 | Deployment | Address |
 |---|---|
-| HurdlHook, Unichain Sepolia | not yet deployed |
+| HurdlHook, Unichain Sepolia | [`0x11087bf590e57FA35E6d62B246ce22b015769080`](https://sepolia.uniscan.xyz/address/0x11087bf590e57FA35E6d62B246ce22b015769080) |
+| HurdlLens, Unichain Sepolia | [`0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D`](https://sepolia.uniscan.xyz/address/0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D) |
 | HurdlCallback, Unichain Sepolia | not yet deployed |
 | HurdlReactive, Lasna | not yet deployed |
 
@@ -204,7 +216,8 @@ The submission deadline is December 3, 2026.
 | Unit, fuzz, invariant and integration tests | Done, 71 passing |
 | Replay harness and results | Done |
 | Deployment scripts, rehearsed on forks | Done |
-| Unichain Sepolia and Lasna deployment | Waiting on a funded deployer key |
+| Unichain Sepolia: hook, lens and pool | Live; deposit, trades, fee checkpoint and rebalance run |
+| Reactive contract on Lasna and Unichain callback | Not deployed; needs lREACT |
 | Frontend: landing page (Next.js) | Done |
 | Frontend: vault dashboard | Waiting on design |
 
