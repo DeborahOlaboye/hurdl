@@ -205,13 +205,17 @@ Then [Demo.s.sol](contracts/script/Demo.s.sol) walks through deposits, trades, c
 |---|---|
 | HurdlHook, Unichain Sepolia | [`0x11087bf590e57FA35E6d62B246ce22b015769080`](https://sepolia.uniscan.xyz/address/0x11087bf590e57FA35E6d62B246ce22b015769080) |
 | HurdlLens, Unichain Sepolia | [`0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D`](https://sepolia.uniscan.xyz/address/0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D) |
-| HurdlCallback, Unichain Sepolia | [`0xe0779AA11fa2D5084AE20C2d3b34FdffD7125cC0`](https://sepolia.uniscan.xyz/address/0xe0779AA11fa2D5084AE20C2d3b34FdffD7125cC0) |
-| HurdlReactive, Lasna | [`0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0`](https://lasna.reactscan.net/address/0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0) |
+| HurdlCallback, Unichain Sepolia | [`0x69e4ec03Bd670E676F57426f404610d269e177E7`](https://sepolia.uniscan.xyz/address/0x69e4ec03Bd670E676F57426f404610d269e177E7) |
+| HurdlReactive, Lasna | [`0xaC66a8EF6eBC09b9d6650aA963D245EfEEaa10F8`](https://lasna.reactscan.net/address/0xaC66a8EF6eBC09b9d6650aA963D245EfEEaa10F8) |
+| HurdlCallback and HurdlReactive, first version (replaced) | `0xe0779AA11fa2D5084AE20C2d3b34FdffD7125cC0`, `0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0` |
 
 Callbacks that fired on Unichain Sepolia, sent by Reactive's callback proxy:
 
-- **CRON checkpoint:** [`0x01bd725e…`](https://sepolia.uniscan.xyz/tx/0x01bd725ed93348aa2c543219288f65b42bf0b6e9f2b89633d4e9b8e3689e6086) relayed a checkpoint with no manual trigger.
-- **De-risk:** [`0xe3aa3eca…`](https://sepolia.uniscan.xyz/tx/0xe3aa3eca0efdf03d95ff5c5a597bdcb56d7eccfc19a79c3cead325fb07e6a3ce) followed a 405-tick move seven seconds after it. The callback contract measured a 397-tick gap from the reference on-chain, pulled all the vault's liquidity and froze the curator.
+- **De-risk, current version:** [`0x34807d8a…`](https://sepolia.uniscan.xyz/tx/0x34807d8a0f4a83e80db9259660c0174422c1111c9585acb89582e301cb8dad7f) followed a single 400-tick swap after a long quiet spell, the case the first version missed. The vault held no position at the time, so it froze the curator but had no liquidity to pull.
+- **De-risk, first version:** [`0xe3aa3eca…`](https://sepolia.uniscan.xyz/tx/0xe3aa3eca0efdf03d95ff5c5a597bdcb56d7eccfc19a79c3cead325fb07e6a3ce) followed a 405-tick move. The callback measured a 397-tick gap from the reference on-chain, pulled all the vault's liquidity and froze the curator.
+- **CRON checkpoint, first version:** [`0x01bd725e…`](https://sepolia.uniscan.xyz/tx/0x01bd725ed93348aa2c543219288f65b42bf0b6e9f2b89633d4e9b8e3689e6086) relayed a checkpoint with no manual trigger. The current version follows the slower Cron10000, about every three hours.
+
+The sentinel was moved to the current callback through the hook's 15-minute timelock.
 
 ## Status
 
