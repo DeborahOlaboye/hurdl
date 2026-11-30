@@ -72,7 +72,7 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
         />
       </div>
 
-      <div className={s.two} style={{ marginTop: 40 }}>
+      <div className={s.two}>
         <div>
           <div className={s.h18} style={{ marginBottom: 12 }}>
             Position
@@ -81,7 +81,7 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
             <div className={s.bar} style={{ height: 56 }}>
               <div
                 className={s.barFill}
-                style={{ left: w.at(lo), width: w.span(lo, hi), background: idle ? "transparent" : "var(--tint)", borderLeft: "2px solid var(--fg)", borderRight: "2px solid var(--fg)" }}
+                style={{ left: w.at(lo), width: w.span(lo, hi), background: idle ? "transparent" : "var(--tint)", border: "2px solid color-mix(in srgb, var(--acc) 60%, transparent)" }}
               />
               {ok && <div className={s.tick} style={{ left: w.at(tickToPrice(v.snap.referenceTick)), background: "var(--fg)" }} />}
               <div className={s.tick} style={{ left: w.at(tickToPrice(v.snap.spotTick)), background: "var(--acc)" }} />

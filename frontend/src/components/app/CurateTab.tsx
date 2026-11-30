@@ -161,17 +161,17 @@ export function CurateTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
       <div>
         <div className={s.secHead} style={{ marginBottom: 0 }}>
           <div className={s.h22}>Guardrails</div>
-          <div className={`${s.b} ${passed === 5 ? "" : s.accText}`}>{passed} / 5 pass</div>
+          <div className={`${s.b} ${passed === 5 ? s.accCol : s.accText}`}>{passed} / 5 pass</div>
         </div>
         <div className={s.rule2} style={{ marginTop: 16 }}>
           {checks.map((c) => (
             <div key={c.id} className={s.check}>
-              <div className={`${s.checkId} ${c.status === "Fail" ? s.accCol : ""}`}>{c.id}</div>
+              <div className={`${s.checkId} ${c.status === "Fail" ? s.checkFail : ""}`}>{c.id}</div>
               <div>
                 <div style={{ fontWeight: 600 }}>{c.name}</div>
                 <div className={s.small}>{c.detail}</div>
               </div>
-              <div className={`${s.tag} ${c.status === "Fail" ? s.tagFail : ""}`}>{c.status}</div>
+              <div className={`${s.tag} ${c.status === "Fail" ? s.tagFail : c.status === "Pass" ? s.tagPass : ""}`}>{c.status}</div>
             </div>
           ))}
         </div>

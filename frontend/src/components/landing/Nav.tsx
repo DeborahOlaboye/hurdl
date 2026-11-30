@@ -22,14 +22,15 @@ export function Logo({ href = "#top" }: { href?: string }) {
   );
 }
 
-export function Nav() {
+/** `home` prefixes the section links, for pages other than the landing page. */
+export function Nav({ home = "" }: { home?: string }) {
   return (
     <nav className={s.nav}>
       <div className={s.navInner}>
-        <Logo />
+        <Logo href={home || "#top"} />
         <div className={s.navLinks}>
           {LINKS.map(([href, label]) => (
-            <a key={href} href={href} className={s.navLink}>
+            <a key={href} href={home + href} className={s.navLink}>
               {label}
             </a>
           ))}

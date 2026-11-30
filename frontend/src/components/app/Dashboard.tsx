@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import l from "@/components/landing/landing.module.css";
+import { Footer } from "@/components/landing/CtaBanner";
+import { Logo } from "@/components/landing/Nav";
 import s from "./app.module.css";
 import { useVault } from "./useVault";
 import { VaultTab } from "./VaultTab";
@@ -43,25 +45,17 @@ export function Dashboard() {
   ];
 
   return (
-    <div className={s.root}>
-      <header className={s.header}>
-        <div className={`${s.wrap} ${s.headerIn}`}>
-          <Link href="/" className={s.brand}>
-            <span className={s.brandMark} aria-hidden />
-            Hurdl
-          </Link>
-          <div className={s.badges}>
-            <span className={s.badge}>Unichain Sepolia</span>
-            <span className={s.badge}>Live data</span>
-          </div>
-          <div className={s.roles} aria-label="Roles held by the connected wallet">
-            {roles.map(([label, on]) => (
-              <span key={label} className={`${s.role} ${on ? s.roleOn : ""}`}>
-                {label}
-              </span>
-            ))}
-          </div>
-          <button type="button" className={s.headBtn} onClick={() => (user ? void ctx.refresh() : void ctx.connect())}>
+    <div data-accent="lilac" className={`${l.root} ${s.root}`}>
+      <div className={l.grain} aria-hidden />
+      <div className={l.orb} aria-hidden />
+      <nav className={l.nav} style={{ paddingTop: 14 }}>
+        <div className={`${l.navInner} ${s.navInner}`}>
+          <Logo href="/" />
+          <span className={s.navNote}>
+            <span className={s.live} aria-hidden />
+            Live data
+          </span>
+          <button type="button" className={s.connect} onClick={() => (user ? void ctx.refresh() : void ctx.connect())}>
             {user ? (
               <>
                 {user.slice(0, 6)}…{user.slice(-4)} <span aria-label="Refresh">↻</span>
@@ -71,29 +65,40 @@ export function Dashboard() {
             )}
           </button>
         </div>
-      </header>
+      </nav>
 
-      <div className={s.band}>
-        <div className={`${s.wrap} ${s.facts}`}>
-          <Fact label="Pool" value="tETH / tUSD · 0.30%" />
+      <main className={s.main}>
+        <div className={s.head}>
+          <div>
+            <span className={l.eyebrow}>tETH / tUSD · 0.30% · Unichain Sepolia</span>
+            <h1 className={s.title}>{TABS.find(([id]) => id === tab)![1]}</h1>
+          </div>
+          <div className={s.roles} role="group" aria-label="Roles held by the connected wallet">
+            {roles.map(([label, on]) => (
+              <span key={label} className={`${s.role} ${on ? s.roleOn : ""}`}>
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className={s.facts}>
           <Fact label="Spot" value={money(spot)} />
           <Fact label="Reference (TWAP)" value={v && !v.snap.referenceOk ? "Not ready" : money(ref)} />
           <Fact label="Deviation" value={dev === undefined ? "—" : signedPct(dev * 100)} warn={!!wide} />
           <Fact label="Vault state" value={state} warn={!!idle || !!frozen} />
         </div>
-      </div>
 
-      <nav className={s.tabs} aria-label="Dashboard sections">
-        <div className={`${s.wrap} ${s.tabsIn}`}>
-          {TABS.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={tab === id} className={`${s.tab} ${tab === id ? s.tabOn : ""}`} onClick={() => setTab(id)}>
-              {label}
-            </button>
-          ))}
+        <div className={s.tabs} role="group" aria-label="Dashboard sections">
+          <div className={s.tabsIn}>
+            {TABS.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={tab === id} className={`${s.tab} ${tab === id ? s.tabOn : ""}`} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-      </nav>
 
-      <main className={`${s.wrap} ${s.main}`}>
         {message && (
           <div className={s.msg} role="status">
             <span>
@@ -110,7 +115,7 @@ export function Dashboard() {
           </div>
         )}
         {error && (
-          <div className={s.msg} role="alert">
+          <div className={`${s.msg} ${s.msgWarn}`} role="alert">
             <span>
               <b>Live data is unavailable.</b> {v ? "The last values read are shown." : ""} {error}
             </span>
@@ -130,6 +135,7 @@ export function Dashboard() {
           <SentinelTab ctx={ctx} v={v} />
         )}
       </main>
+      <Footer />
     </div>
   );
 }
@@ -138,7 +144,7 @@ function Fact({ label, value, warn }: { label: string; value: string; warn?: boo
   return (
     <div className={s.fact}>
       <div className={s.kicker}>{label}</div>
-      <div className={`${s.b} ${warn ? s.accText : ""}`}>{value}</div>
+      <div className={warn ? s.accText : ""}>{value}</div>
     </div>
   );
 }

@@ -13,7 +13,6 @@ export function ReplayTab() {
     <>
       <div className={s.replayTop}>
         <div>
-          <div className={s.h22}>Replay explorer</div>
           <div className={s.intro}>Unichain ETH/USDC 0.05% · Nov 19–26, 2026 · 92,887 swaps in 2,016 five-minute steps · about $360k per vault</div>
         </div>
         <div className={s.replayCtl}>
@@ -31,33 +30,33 @@ export function ReplayTab() {
           </label>
         </div>
       </div>
-      <div className={s.rule2} style={{ marginTop: 24 }}>
+      <div className={s.rows}>
         {rows.map((r) => (
           <div key={r.name} className={s.rRow}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 17 }}>{r.name}</div>
+              <div className={s.rName}>{r.name}</div>
               <div className={s.three}>
                 <Cell label="Vault" value={signedPct(r.vault)} />
                 <Cell label="HODL" value={signedPct(r.hodl)} />
-                <Cell label="Excess" value={(r.excess > 0 ? "+" : "") + signedPct(r.excess)} warn={r.excess < 0} />
+                <Cell label="Excess" value={(r.excess > 0 ? "+" : "") + signedPct(r.excess)} tone={r.excess < 0 ? s.accText : s.accCol} />
               </div>
             </div>
             <div style={{ display: "grid", gap: 10, alignContent: "center" }}>
               <div className={s.feeRow}>
-                <span className={s.muted}>NAV mark</span>
+                <span className={s.muted}>NAV-mark fee</span>
                 <div className={s.feeTrack}>
                   <div style={{ width: `${((r.navFee / max) * 100).toFixed(1)}%`, background: "var(--fg)" }} />
                 </div>
                 <b>{signedPct(r.navFee * k)}</b>
               </div>
               <div className={s.feeRow}>
-                <span className={s.accText} style={{ fontWeight: 600 }}>
-                  Alpha mark
+                <span className={s.accCol}>
+                  Hurdl fee
                 </span>
                 <div className={s.feeTrack}>
                   <div style={{ width: `${((r.alphaFee / max) * 100).toFixed(1)}%`, background: "var(--acc)" }} />
                 </div>
-                <b className={s.accText}>{signedPct(r.alphaFee * k)}</b>
+                <b className={s.accCol}>{signedPct(r.alphaFee * k)}</b>
               </div>
             </div>
           </div>
@@ -77,11 +76,11 @@ export function ReplayTab() {
   );
 }
 
-function Cell({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+function Cell({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div>
       <div className={s.kicker}>{label}</div>
-      <b className={warn ? s.accText : ""}>{value}</b>
+      <b className={tone}>{value}</b>
     </div>
   );
 }
