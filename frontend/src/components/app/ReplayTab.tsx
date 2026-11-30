@@ -5,8 +5,6 @@ import { REPLAY, TAKEAWAY, type Tape } from "@/lib/replay";
 
 export function ReplayTab() {
   const [tape, setTape] = useState<Tape>("mirrored");
-  const [rate, setRate] = useState(20);
-  const k = rate / 20;
   const rows = REPLAY[tape];
   const max = Math.max(...rows.flatMap((r) => [r.navFee, r.alphaFee]));
   return (
@@ -23,11 +21,6 @@ export function ReplayTab() {
               </button>
             ))}
           </div>
-          <label className={s.rate}>
-            <span className={s.muted}>Fee rate</span>
-            <input type="range" min={5} max={40} step={1} value={rate} style={{ width: 140 }} onChange={(e) => setRate(Number(e.target.value))} />
-            <b style={{ minWidth: 36 }}>{rate}%</b>
-          </label>
         </div>
       </div>
       <div className={s.rows}>
@@ -47,7 +40,7 @@ export function ReplayTab() {
                 <div className={s.feeTrack}>
                   <div style={{ width: `${((r.navFee / max) * 100).toFixed(1)}%`, background: "var(--fg)" }} />
                 </div>
-                <b>{signedPct(r.navFee * k)}</b>
+                <b>{signedPct(r.navFee)}</b>
               </div>
               <div className={s.feeRow}>
                 <span className={s.accCol}>
@@ -56,14 +49,14 @@ export function ReplayTab() {
                 <div className={s.feeTrack}>
                   <div style={{ width: `${((r.alphaFee / max) * 100).toFixed(1)}%`, background: "var(--acc)" }} />
                 </div>
-                <b className={s.accCol}>{signedPct(r.alphaFee * k)}</b>
+                <b className={s.accCol}>{signedPct(r.alphaFee)}</b>
               </div>
             </div>
           </div>
         ))}
       </div>
       <div className={s.small} style={{ marginTop: 10 }}>
-        Fees as a share of starting capital, hourly checkpoints, pools deep enough that price impact is negligible. The replay ran at 20%; other rates scale linearly as an approximation.
+        Fees as a share of starting capital, hourly checkpoints, 20% fee, pools deep enough that price impact is negligible.
       </div>
       <div className={s.take}>
         <div className={s.kickerAcc}>Reading this tape</div>

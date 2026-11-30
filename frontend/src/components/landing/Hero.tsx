@@ -1,6 +1,7 @@
 import Link from "next/link";
 import s from "./landing.module.css";
 import { APP_HREF } from "./links";
+import { LiveRace } from "./LiveRace";
 
 export function Hero() {
   return (
@@ -29,43 +30,7 @@ export function Hero() {
         </div>
       </div>
 
-      <div className={s.raceCard}>
-        <div className={s.raceHead}>
-          <div className={s.raceTitle}>Live race · ETH/USDC vault</div>
-          <div className={s.raceLive}>
-            <span className={`${s.dot} ${s.raceLiveDot}`} />
-            checkpointing
-          </div>
-        </div>
-        <div className={s.track} aria-hidden>
-          <div className={`${s.lane} ${s.laneTop}`}>
-            <span className={`${s.laneLabel} ${s.laneLabelAcc}`}>VAULT</span>
-            <div className={`${s.runner} ${s.runnerVault}`} />
-          </div>
-          <div className={s.lane}>
-            <span className={`${s.laneLabel} ${s.laneLabelMuted}`}>HODL PACER</span>
-            <div className={`${s.runner} ${s.runnerPacer}`} />
-          </div>
-        </div>
-        <div className={s.raceStats}>
-          <div className={s.raceStat}>
-            <div className={s.raceStatLabel}>Excess index</div>
-            <div className={`${s.raceStatValue} ${s.acc}`}>1.0137</div>
-          </div>
-          <div className={s.raceStat}>
-            <div className={s.raceStatLabel}>The hurdle</div>
-            <div className={s.raceStatValue}>1.0098</div>
-          </div>
-          <div className={s.raceStat}>
-            <div className={s.raceStatLabel}>Fee earned</div>
-            <div className={s.raceStatValue}>$264</div>
-          </div>
-        </div>
-        <div className={s.raceNote}>
-          <span className={s.raceNoteE}>E</span>
-          <span>= vault ÷ HODL basket. Price moves hit both, so only the curator’s skill moves E. Fees only above the hurdle.</span>
-        </div>
-      </div>
+      <LiveRace />
     </header>
   );
 }

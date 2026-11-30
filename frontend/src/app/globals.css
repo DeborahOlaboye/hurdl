@@ -61,22 +61,6 @@ input[type="range"] {
   outline-offset: 3px;
 }
 
-@keyframes runV {
-  0% {
-    left: 3%;
-  }
-  100% {
-    left: 84%;
-  }
-}
-@keyframes runH {
-  0% {
-    left: 3%;
-  }
-  100% {
-    left: 72%;
-  }
-}
 @keyframes marq {
   from {
     transform: translateX(0);

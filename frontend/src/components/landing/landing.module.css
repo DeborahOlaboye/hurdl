@@ -15,9 +15,6 @@
 .mono {
   font-family: var(--font-mono), ui-monospace, monospace;
 }
-.display {
-  font-family: var(--font-display), system-ui, sans-serif;
-}
 
 /* Geist has no arrows, ○ or ◐. In the design those characters fall back to the system font;
    next/font would otherwise hand them to its metric-adjusted Arial, which draws them wider. */
@@ -365,12 +362,11 @@
   box-shadow:
     0 0 0 6px color-mix(in srgb, var(--acc) 18%, transparent),
     0 0 30px var(--acc);
-  animation: runV 5.5s cubic-bezier(0.45, 0.05, 0.3, 1) infinite alternate;
+  transition: left 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .runnerPacer {
   background: transparent;
   border: 2px solid var(--fg);
-  animation: runH 5.5s cubic-bezier(0.45, 0.05, 0.3, 1) infinite alternate;
 }
 .raceStats {
   display: grid;
@@ -1065,33 +1061,29 @@
   align-items: baseline;
   gap: 12px;
 }
-.buildNote {
-  font-size: 13px;
-  color: var(--muted);
-}
 .buildNoteAcc {
   font-size: 13px;
   color: var(--acc);
 }
-.sizes {
+.contracts {
   display: grid;
-  gap: 16px;
-  margin-top: 20px;
+  margin-top: 12px;
 }
-.sizeHead {
+.contract {
   display: flex;
   justify-content: space-between;
-  font-size: 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
 }
-.barTrack8 {
-  height: 8px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  margin-top: 6px;
+.contract:last-child {
+  border-bottom: 0;
 }
-.barFill8 {
-  height: 100%;
-  border-radius: 4px;
+.contractNet {
+  font-size: 13px;
+  color: var(--muted);
 }
 .testsCount {
   font-family: var(--font-display), system-ui, sans-serif;
@@ -1116,41 +1108,6 @@
   margin-top: 16px;
   font-size: 13px;
   color: var(--muted);
-}
-.countdown {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 13px;
-  color: var(--acc);
-}
-.progress {
-  height: 8px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  margin-top: 16px;
-}
-.progressFill {
-  height: 100%;
-  width: 78%;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--acc), color-mix(in srgb, var(--acc) 60%, white));
-}
-.checklist {
-  display: grid;
-  gap: 10px;
-  margin-top: 20px;
-  font-size: 14px;
-}
-.checkItem {
-  display: flex;
-  gap: 10px;
-}
-.checkItemMuted {
-  display: flex;
-  gap: 10px;
-  color: var(--muted);
-}
-.pulseGlyph {
-  animation: pulse 1.4s infinite;
 }
 
 /* ------------------------------------------------------------ CTA banner */

@@ -111,6 +111,7 @@ export async function readHistory() {
   logs.sort((a, b) => a.time - b.time || a.logIndex - b.logIndex);
   const events: VaultEvent[] = [];
   const points: HistoryPoint[] = [];
+  let feeShares = 0;
   for (const l of logs) {
     let ev;
     try {
@@ -128,6 +129,7 @@ export async function readHistory() {
         push("Withdraw", `${n(ev.args.shares)} shares${ev.args.feeSettled ? "" : " · fee settlement skipped"}`);
         break;
       case "Checkpointed":
+        feeShares += toNum(ev.args.feeShares);
         points.push({ time: l.time, nav: toNum(ev.args.nav), hodl: toNum(ev.args.hodl), e: toNum(ev.args.alphaIndex), mark: toNum(ev.args.highWaterMark) });
         push("Checkpoint", ev.args.feeShares > 0n ? `${n(ev.args.feeShares, 4)} fee shares minted to the curator` : `E ${toNum(ev.args.alphaIndex).toFixed(4)} · no fee due`);
         break;
@@ -152,6 +154,6 @@ export async function readHistory() {
     }
   }
   events.reverse();
-  return { events, points, partial };
+  return { events, points, partial, feeShares };
 }
 export type History = Awaited<ReturnType<typeof readHistory>>;
