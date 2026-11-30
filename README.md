@@ -231,7 +231,7 @@ The submission deadline is December 3, 2026.
 | Unichain Sepolia: hook, lens and pool | Live; deposit, trades, fee checkpoint and rebalance run |
 | Reactive contract on Lasna and Unichain callback | Live; CRON checkpoint and de-risk callbacks have fired |
 | Frontend: landing page (Next.js) | Done |
-| Frontend: vault dashboard | Waiting on design |
+| Frontend: vault dashboard | Done, reading the live vault |
 
 ## Repository layout
 
@@ -244,6 +244,8 @@ README.md
 ## Frontend
 
 The landing page is a Next.js app in `frontend/`. It explains the mechanism, includes a fee calculator, and shows the replay results. It has been checked at widths from 320px to 1920px with no horizontal scrolling.
+
+The dashboard at `/app` reads the live vault on Unichain Sepolia and the reactive contract on Lasna, and sends real transactions through a browser wallet. Its test tokens are free to mint from the deposit tab. The curator form simulates each rebalance against the hook, so its guardrail results are the contract's own. Event history comes from Blockscout, because the public RPC serves only 1,000 blocks of logs. The actions were tested with a simulated wallet on a local fork.
 
 ```bash
 cd frontend
