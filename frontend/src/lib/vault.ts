@@ -1,5 +1,5 @@
 import { decodeEventLog, type Address, type Hex } from "viem";
-import { ADDR, CRON_NAMES, DEPLOY_BLOCK, LOG_INDEX, callbackAbi, client, hookAbi, lasnaClient, lensAbi, reactiveAbi, tokenAbi } from "./chain";
+import { ADDR, CRON_NAMES, LOG_INDEX, callbackAbi, client, hookAbi, lasnaClient, lensAbi, reactiveAbi, tokenAbi } from "./chain";
 import { tickToPrice, toNum } from "./math";
 
 export async function readVault(user?: Address) {
@@ -55,18 +55,33 @@ export interface HistoryPoint { time: number; nav: number; hodl: number; e: numb
 
 interface RawLog { data: Hex; topics: Hex[]; transactionHash: Hex; time: number; logIndex: number }
 
-async function indexedLogs(): Promise<RawLog[]> {
-  const res = await fetch(`${LOG_INDEX}?module=logs&action=getLogs&fromBlock=${DEPLOY_BLOCK}&toBlock=latest&address=${ADDR.hook}`);
-  if (!res.ok) throw new Error(`log index ${res.status}`);
-  const body = await res.json();
-  if (!Array.isArray(body.result)) throw new Error("log index returned no list");
-  return body.result.map((l: Record<string, unknown>) => ({
-    data: l.data as Hex,
-    topics: (l.topics as (Hex | null)[]).filter((t): t is Hex => !!t),
-    transactionHash: l.transactionHash as Hex,
-    time: Number(l.timeStamp),
-    logIndex: Number(l.logIndex),
-  }));
+/** Newest first, paged. Stops after MAX_PAGES so a long history cannot exhaust the rate limit. */
+const MAX_PAGES = 10;
+
+async function indexedLogs(): Promise<{ logs: RawLog[]; complete: boolean }> {
+  const logs: RawLog[] = [];
+  let query = "";
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const res = await fetch(`${LOG_INDEX}/addresses/${ADDR.hook}/logs${query}`);
+    if (!res.ok) {
+      if (page > 0) return { logs, complete: false };
+      throw new Error(`log index ${res.status}`);
+    }
+    const body = await res.json();
+    if (!Array.isArray(body.items)) throw new Error("log index returned no list");
+    for (const l of body.items) {
+      logs.push({
+        data: l.data as Hex,
+        topics: (l.topics as (Hex | null)[]).filter((t): t is Hex => !!t),
+        transactionHash: l.transaction_hash as Hex,
+        time: Math.floor(Date.parse(l.block_timestamp) / 1000),
+        logIndex: Number(l.index),
+      });
+    }
+    if (!body.next_page_params) return { logs, complete: true };
+    query = "?" + new URLSearchParams(Object.entries(body.next_page_params).map(([k, x]) => [k, String(x)])).toString();
+  }
+  return { logs, complete: false };
 }
 
 /** The public RPC serves at most 1,000 blocks of logs, so this is only a recent tail. */
@@ -86,13 +101,14 @@ export async function readHistory() {
   let logs: RawLog[];
   let partial = false;
   try {
-    logs = await indexedLogs();
+    const indexed = await indexedLogs();
+    logs = indexed.logs;
+    partial = !indexed.complete;
   } catch {
     logs = await recentLogs();
     partial = true;
   }
   logs.sort((a, b) => a.time - b.time || a.logIndex - b.logIndex);
-  if (logs.length >= 1000) partial = true; // the index caps a response at 1,000 logs
   const events: VaultEvent[] = [];
   const points: HistoryPoint[] = [];
   for (const l of logs) {

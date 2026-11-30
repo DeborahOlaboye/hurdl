@@ -13,11 +13,10 @@ export const ADDR = {
   tUSD: "0xd167Dac28381EB5554856bB0e5000C4413162Bd3",
 } as const satisfies Record<string, Address>;
 
-export const DEPLOY_BLOCK = 69202900n;
 export const TICK_SPACING = 60;
 export const EXPLORER = "https://sepolia.uniscan.xyz";
 export const LASNA_EXPLORER = "https://lasna.reactscan.net";
-export const LOG_INDEX = process.env.NEXT_PUBLIC_LOG_INDEX ?? "https://unichain-sepolia.blockscout.com/api";
+export const LOG_INDEX = process.env.NEXT_PUBLIC_LOG_INDEX ?? "https://unichain-sepolia.blockscout.com/api/v2";
 export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? "https://sepolia.unichain.org";
 
 export const unichainSepolia = defineChain({

@@ -2,7 +2,7 @@
 
 **A Uniswap v4 hook for curated liquidity that pays the curator only for beating HODL.**
 
-UHI11 Hookathon, Active Management & Curation track.
+UHI11 Hookathon, Active Management & Curation track. Live at [hurdl-pink.vercel.app](https://hurdl-pink.vercel.app/).
 
 Depositors pool tokens into a concentrated position that the hook owns and a curator manages. The curator earns a performance fee, but only on returns above what depositors would have had if they had simply held the tokens they deposited. Every action the curator can take is bounded inside the hook, and depositors can always exit.
 
