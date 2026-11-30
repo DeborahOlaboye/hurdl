@@ -38,17 +38,32 @@ export function useVault() {
   const userRef = useRef<Address | undefined>(undefined);
   userRef.current = user;
 
-  const refresh = useCallback(async () => {
+  const historyAt = useRef(0);
+
+  /** The public log index is rate limited, so history is read at most every two minutes unless forced. */
+  const refreshHistory = useCallback(async (force: boolean) => {
+    if (!force && Date.now() - historyAt.current < 120_000) return;
+    historyAt.current = Date.now();
+    try {
+      const h = await readHistory();
+      // A partial list never replaces a full one already loaded.
+      setHistory((old) => (h.partial && old && !old.partial ? old : h));
+    } catch {
+      // Keep whatever is already shown; the next refresh tries again.
+    }
+  }, []);
+
+  const refresh = useCallback(async (force = false) => {
     const who = userRef.current;
-    const [v, r, h] = await Promise.allSettled([readVault(who), readReactive(), readHistory()]);
+    void refreshHistory(force);
+    const [v, r] = await Promise.allSettled([readVault(who), readReactive()]);
     if (who !== userRef.current) return; // the wallet changed while this was loading
     if (v.status === "fulfilled") {
       setVault(v.value);
       setError(undefined);
     } else setError(explain(v.reason));
     if (r.status === "fulfilled") setReactive(r.value);
-    if (h.status === "fulfilled") setHistory(h.value);
-  }, []);
+  }, [refreshHistory]);
 
   useEffect(() => {
     void refresh();
@@ -113,7 +128,7 @@ export function useVault() {
           if (receipt.status !== "success") throw new Error("The transaction reverted.");
         }
         setMessage({ head: `${label}.`, text: "Confirmed on Unichain Sepolia.", tx });
-        await refresh();
+        await refresh(true);
       } catch (e) {
         setMessage({ head: `${label} failed.`, text: explain(e) });
       } finally {
