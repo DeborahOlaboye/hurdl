@@ -150,6 +150,9 @@ EXT_USDC=500000000 FOUNDRY_PROFILE=replay forge test -vv     # deeper pools, con
 - The reference price is the hook's own TWAP. A manipulator who holds a price across block boundaries for a meaningful share of the window can move it. The spacing trade-off means one held block can weigh up to 1/48 of the window.
 - The performance fee is settled at every accrual: deposits, withdrawals, rebalances and checkpoints. A gain that reverses after it was charged is not refunded, as with any high-water mark.
 - A configuration change takes effect without first settling the fee at the old rate. The timelock gives depositors the window to leave.
+- The move detector has a blind spot. The first swap after a quiet window becomes its new anchor, so a crash made by that one swap is not detected. This was observed on testnet.
+- G3 allows a small loss per rebalance even when no fees were earned: 2 bps of NAV in the live configuration. With its 10-minute cooldown, a hostile curator could lose depositors up to about 2.9% a day within the guardrails.
+- The invariant suite does not yet measure how often its random rebalances succeed, so its coverage of rebalancing is unproven.
 - Pools with native ETH are not supported. Both currencies must be ERC-20 tokens.
 - A manager bond held as first loss is designed but not built.
 
@@ -202,8 +205,13 @@ Then [Demo.s.sol](contracts/script/Demo.s.sol) walks through deposits, trades, c
 |---|---|
 | HurdlHook, Unichain Sepolia | [`0x11087bf590e57FA35E6d62B246ce22b015769080`](https://sepolia.uniscan.xyz/address/0x11087bf590e57FA35E6d62B246ce22b015769080) |
 | HurdlLens, Unichain Sepolia | [`0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D`](https://sepolia.uniscan.xyz/address/0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D) |
-| HurdlCallback, Unichain Sepolia | not yet deployed |
-| HurdlReactive, Lasna | not yet deployed |
+| HurdlCallback, Unichain Sepolia | [`0xe0779AA11fa2D5084AE20C2d3b34FdffD7125cC0`](https://sepolia.uniscan.xyz/address/0xe0779AA11fa2D5084AE20C2d3b34FdffD7125cC0) |
+| HurdlReactive, Lasna | [`0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0`](https://lasna.reactscan.net/address/0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0) |
+
+Callbacks that fired on Unichain Sepolia, sent by Reactive's callback proxy:
+
+- **CRON checkpoint:** [`0x01bd725e…`](https://sepolia.uniscan.xyz/tx/0x01bd725ed93348aa2c543219288f65b42bf0b6e9f2b89633d4e9b8e3689e6086) relayed a checkpoint with no manual trigger.
+- **De-risk:** [`0xe3aa3eca…`](https://sepolia.uniscan.xyz/tx/0xe3aa3eca0efdf03d95ff5c5a597bdcb56d7eccfc19a79c3cead325fb07e6a3ce) followed a 405-tick move seven seconds after it. The callback contract measured a 397-tick gap from the reference on-chain, pulled all the vault's liquidity and froze the curator.
 
 ## Status
 
@@ -217,7 +225,7 @@ The submission deadline is December 3, 2026.
 | Replay harness and results | Done |
 | Deployment scripts, rehearsed on forks | Done |
 | Unichain Sepolia: hook, lens and pool | Live; deposit, trades, fee checkpoint and rebalance run |
-| Reactive contract on Lasna and Unichain callback | Not deployed; needs lREACT |
+| Reactive contract on Lasna and Unichain callback | Live; CRON checkpoint and de-risk callbacks have fired |
 | Frontend: landing page (Next.js) | Done |
 | Frontend: vault dashboard | Waiting on design |
 
