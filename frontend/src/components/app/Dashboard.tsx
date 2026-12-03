@@ -47,7 +47,7 @@ export function Dashboard() {
     <div data-accent="lilac" className={`${l.root} ${s.root}`}>
       <div className={l.grain} aria-hidden />
       <div className={l.orb} aria-hidden />
-      <nav className={l.nav} style={{ paddingTop: 14 }}>
+      <nav className={l.nav} style={{ paddingTop: 28 }}>
         <div className={`${l.navInner} ${s.navInner}`}>
           <Logo href="/" />
           <span className={s.navNote}>

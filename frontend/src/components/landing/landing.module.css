@@ -47,10 +47,9 @@
 /* ------------------------------------------------------------ nav */
 
 .nav {
-  position: sticky;
-  top: 14px;
+  position: relative;
   z-index: 40;
-  padding: 0 clamp(12px, 3vw, 32px);
+  padding: 14px clamp(12px, 3vw, 32px) 0;
 }
 .navInner {
   max-width: 1180px;
