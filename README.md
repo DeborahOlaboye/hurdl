@@ -4,6 +4,8 @@
 
 UHI11 Hookathon, Active Management & Curation track. Live at [hurdl-pink.vercel.app](https://hurdl-pink.vercel.app/).
 
+[Demo video](https://youtu.be/DrW3O6-Dsrc) · [Slide deck](https://docs.google.com/presentation/d/16naN37oAWtS9oDAfC3HW3RJfKVCNYyKj1om_6cKGn7w/edit?usp=sharing)
+
 Depositors pool tokens into a concentrated position that the hook owns and a curator manages. The curator earns a performance fee, but only on returns above what depositors would have had if they had simply held the tokens they deposited. Every action the curator can take is bounded inside the hook, and depositors can always exit.
 
 ---
