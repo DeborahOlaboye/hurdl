@@ -167,6 +167,34 @@ contract HurdlHookTest is HurdlFixture {
         assertEq(hook.balanceOf(manager_), 0, "so the manager earns nothing");
     }
 
+    /// Found by rehearsing the live demo. Right after a sharp move the lagging reference values
+    /// the vault as if it were ahead of holding. The fee must not be settled on that.
+    function test_noFeeWhileReferenceLagsASharpMove() public {
+        _deposit(alice, 1000e18);
+        hook.checkpoint();
+        uint256 markBefore = hook.highWaterMark();
+
+        _swapTo(TickMath.getSqrtPriceAtTick(400));
+        vm.warp(vm.getBlockTimestamp() + 1);
+        HurdlLens.Snapshot memory lagged = lens.snapshot(hook);
+        assertGt(lagged.alphaIndex, markBefore, "the lagging reference flatters the vault");
+
+        vm.expectEmit(address(hook));
+        emit HurdlHook.FeeDeferred(_spotTick(), lagged.referenceTick);
+        hook.checkpoint();
+        vm.prank(sentinel);
+        hook.deRisk();
+        assertEq(hook.balanceOf(manager_), 0, "no fee on the artifact");
+        assertEq(hook.highWaterMark(), markBefore, "mark untouched");
+
+        // Once the reference has caught up, the true index is below the mark: still no fee.
+        vm.warp(vm.getBlockTimestamp() + TWAP_WINDOW + 1);
+        hook.checkpoint();
+        assertLt(lens.snapshot(hook).alphaIndex, markBefore, "the vault really lagged holding");
+        assertEq(hook.balanceOf(manager_), 0);
+        assertEq(hook.highWaterMark(), markBefore);
+    }
+
     // ------------------------------------------------------------------ rebalancing guardrails
 
     function test_rebalance_succeedsInsideGuardrails() public {

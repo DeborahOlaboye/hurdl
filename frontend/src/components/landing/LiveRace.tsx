@@ -11,6 +11,8 @@ interface Race {
   mark: number;
   /** Value today of every fee share minted so far. Undefined when the history is incomplete. */
   fees?: number;
+  /** The reference is still catching up with a price move, so E is not final. */
+  lagging: boolean;
 }
 
 /** Where the holder runs, and how much track one percent of excess return is worth. */
@@ -30,6 +32,7 @@ async function load(): Promise<Race> {
     e: v.snap.referenceOk ? toNum(v.snap.alphaIndex) : undefined,
     mark: toNum(v.snap.highWaterMark),
     fees: known ? (h.feeShares / supply) * toNum(v.snap.nav) : undefined,
+    lagging: v.snap.referenceOk && Math.abs(v.snap.spotTick - v.snap.referenceTick) > Math.floor(v.config.maxSpotDeviation / 4),
   };
 }
 
@@ -60,7 +63,11 @@ export function LiveRace() {
   const vaultAt = Math.min(84, Math.max(3, HOLDER + (lead ?? 0) * PER_PERCENT));
   const status = race ? race.state : failed ? "Unavailable" : "Loading";
   const summary =
-    lead === undefined ? "" : `The vault is ${lead < 0 ? "behind" : "ahead of"} holding by ${Math.abs(lead).toFixed(2)}%. `;
+    lead === undefined
+      ? ""
+      : race?.lagging
+        ? "The reference price is still catching up with a move, so this reading is not final and no fee is settled. "
+        : `The vault is ${lead < 0 ? "behind" : "ahead of"} holding by ${Math.abs(lead).toFixed(2)}%. `;
 
   return (
     <div className={s.raceCard}>

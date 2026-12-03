@@ -46,6 +46,8 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
   const hodl = ok ? toNum(v.snap.hodl) : undefined;
   const e = ok ? toNum(v.snap.alphaIndex) : undefined;
   const mark = toNum(v.snap.highWaterMark);
+  // Mirrors the hook: no fee is settled while spot is this far from the reference.
+  const lagging = ok && Math.abs(v.snap.spotTick - v.snap.referenceTick) > Math.floor(v.config.maxSpotDeviation / 4);
   const idle = v.snap.liquidity === 0n;
   const w = priceWindow(v);
   const lo = tickToPrice(v.snap.tickLower);
@@ -61,9 +63,14 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
       <div className={s.stats}>
         <Stat label="Vault value" big={tusd(nav)} small={`${num(c.eth, 2)} tETH + ${num(c.usd, 0)} tUSD`} />
         <Stat label="HODL basket" big={tusd(hodl)} small={`${num(toNum(v.snap.basket0), 2)} tETH + ${num(toNum(v.snap.basket1), 0)} tUSD`} />
-        <Stat label="Excess index E" big={e === undefined ? "—" : e.toFixed(4)} small={e === undefined ? "Reference not ready" : `${signedPct((e - 1) * 100)} vs holding`} accent />
+        <Stat
+          label="Excess index E"
+          big={e === undefined ? "—" : e.toFixed(4)}
+          small={e === undefined ? "Reference not ready" : lagging ? "Reference catching up · fee deferred" : `${signedPct((e - 1) * 100)} vs holding`}
+          accent
+        />
         <Stat label="High-water mark" big={mark.toFixed(4)} small={`Fee rate ${v.config.performanceFeeBps / 100}%`} />
-        <Stat label="Pending fee" big={ok ? tusd(pendingFee(v)) : "—"} small="Paid in shares at checkpoint" />
+        <Stat label="Pending fee" big={ok && !lagging ? tusd(pendingFee(v)) : "—"} small={lagging ? "Waits for the reference" : "Paid in shares at checkpoint"} />
       </div>
 
       <div className={s.two}>

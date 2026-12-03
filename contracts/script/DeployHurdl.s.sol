@@ -90,7 +90,7 @@ contract DeployHurdl is Script {
                 sentinel: address(0),
                 depositGate: address(0),
                 performanceFeeBps: 2000,
-                rebalanceCostToleranceBps: 2,
+                rebalanceCostToleranceBps: 0,
                 minWidth: 600,
                 maxCenterDeviation: 300,
                 maxSpotDeviation: 200,

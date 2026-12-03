@@ -2,15 +2,15 @@ import { createPublicClient, defineChain, http, parseAbi, type Address } from "v
 
 /** Live deployment, mirrored from contracts/deployments/1301.json. */
 export const ADDR = {
-  hook: "0x11087bf590e57FA35E6d62B246ce22b015769080",
-  lens: "0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D",
-  callback: "0x69e4ec03Bd670E676F57426f404610d269e177E7",
-  reactive: "0xaC66a8EF6eBC09b9d6650aA963D245EfEEaa10F8",
-  swapRouter: "0xB0f2c177cB375AB632c58B82AFA770F4f4f71736",
+  hook: "0x8d1Eb642C42054e9C11c5b44341392Cac077d080",
+  lens: "0xbB303Db4a44D3026D6230021653183793BB6b128",
+  callback: "0x27DCc575Db7D8dD22A87581d8133379FdFd4dAce",
+  reactive: "0xd4C5eAd9af3a95c4DC2630A792690759168395C0",
+  swapRouter: "0x9d3dC17781dfd0a4230dD98BE0360D1c8903b451",
   /** currency0 */
-  tETH: "0x55894A1F56718958BbD5Df528b411C7E5Aa60a7d",
+  tETH: "0x8768fa525eFf602B4cc1a907C3078243Da7b445c",
   /** currency1 */
-  tUSD: "0xd167Dac28381EB5554856bB0e5000C4413162Bd3",
+  tUSD: "0xe545B35Bc0182F00563fEA9C4B0EBddc17791c7A",
 } as const satisfies Record<string, Address>;
 
 export const TICK_SPACING = 60;
@@ -61,6 +61,7 @@ export const hookAbi = parseAbi([
   "event Deposited(address indexed sender, address indexed to, uint256 shares, uint256 amount0, uint256 amount1)",
   "event Withdrawn(address indexed owner, address indexed to, uint256 shares, uint256 amount0, uint256 amount1, bool feeSettled)",
   "event Checkpointed(uint256 nav, uint256 hodl, uint256 alphaIndex, uint256 highWaterMark, uint256 feeShares)",
+  "event FeeDeferred(int24 spotTick, int24 referenceTick)",
   "event Rebalanced(int24 oldTickLower, int24 oldTickUpper, int24 newTickLower, int24 newTickUpper, uint128 liquidity, uint256 cost, uint256 allowance)",
   "event DeRisked(address indexed sentinel, uint64 frozenUntil)",
   "event ManagerUnfrozen()",

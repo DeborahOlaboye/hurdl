@@ -151,7 +151,7 @@ EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, co
 - The reference price is the hook's own TWAP. A manipulator who holds a price across block boundaries for a meaningful share of the window can move it. The spacing trade-off means one held block can weigh up to 1/48 of the window.
 - The performance fee is settled at every accrual: deposits, withdrawals, rebalances and checkpoints. A gain that reverses after it was charged is not refunded, as with any high-water mark.
 - A configuration change takes effect without first settling the fee at the old rate. The timelock gives depositors the window to leave.
-- G3's slack is a setting, and the live vault has it at zero since [this change](https://sepolia.uniscan.xyz/tx/0x24880e38f4732de42eccb6202be1ce9573e634a859a45467ce2ffd4cdba7f39d). It launched at 2 bps per rebalance, which with the 10-minute cooldown would have let a hostile curator lose depositors up to about 2.9% a day. The cost of zero: a rebalance loses a few wei to rounding, so one made before any fee is earned is refused. A vault de-risked before earning a fee since its last rebalance cannot be redeployed until the owner raises the slack through the timelock. Withdrawals are unaffected. `DeployHurdl.s.sol` still sets 2 bps for new vaults.
+- G3's slack is a setting, and the live vault has it at zero since [this change](https://sepolia.uniscan.xyz/tx/0x24880e38f4732de42eccb6202be1ce9573e634a859a45467ce2ffd4cdba7f39d). It launched at 2 bps per rebalance, which with the 10-minute cooldown would have let a hostile curator lose depositors up to about 2.9% a day. The cost of zero: a rebalance loses a few wei to rounding, so one made before any fee is earned is refused. A vault de-risked before earning a fee since its last rebalance cannot be redeployed until the owner raises the slack through the timelock. Withdrawals are unaffected. `DeployHurdl.s.sol` now starts new vaults at zero.
 - The invariant suite does not yet measure how often its random rebalances succeed, so its coverage of rebalancing is unproven.
 - Pools with native ETH are not supported. Both currencies must be ERC-20 tokens.
 - A manager bond held as first loss is designed but not built.
@@ -168,11 +168,11 @@ EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, co
 
 ## Tests
 
-78 tests across nine suites. All pass.
+79 tests across nine suites. All pass.
 
 | Suite | Tests | Covers |
 |---|---|---|
-| [HurdlHook.t.sol](contracts/test/HurdlHook.t.sol) | 33 | Deposits, withdrawals, the alpha fee, each guardrail, sentinel, timelock, pool creation, gates, oracle outage |
+| [HurdlHook.t.sol](contracts/test/HurdlHook.t.sol) | 34 | Deposits, withdrawals, the alpha fee, each guardrail, sentinel, timelock, pool creation, gates, oracle outage |
 | [HurdlHook.fuzz.t.sol](contracts/test/HurdlHook.fuzz.t.sol) | 3 | Rounding cannot be gamed through deposit-withdraw loops or many small withdrawals |
 | [HurdlInvariant.t.sol](contracts/test/invariant/HurdlInvariant.t.sol) | 5 | Under random actions: tokens back the books, booked liquidity matches the pool, withdrawals never fail, the mark never falls |
 | [AlphaLedger.t.sol](contracts/test/libraries/AlphaLedger.t.sol) | 6 | Fee maths, including a property test that the fee leaves everyone at the new mark |
@@ -203,19 +203,21 @@ Then [Demo.s.sol](contracts/script/Demo.s.sol) walks through deposits, trades, c
 
 | Deployment | Address |
 |---|---|
-| HurdlHook, Unichain Sepolia | [`0x11087bf590e57FA35E6d62B246ce22b015769080`](https://sepolia.uniscan.xyz/address/0x11087bf590e57FA35E6d62B246ce22b015769080) |
-| HurdlLens, Unichain Sepolia | [`0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D`](https://sepolia.uniscan.xyz/address/0x67c6feE370feC0DeE51EAB701f0fA92C91B6C22D) |
-| HurdlCallback, Unichain Sepolia | [`0x69e4ec03Bd670E676F57426f404610d269e177E7`](https://sepolia.uniscan.xyz/address/0x69e4ec03Bd670E676F57426f404610d269e177E7) |
-| HurdlReactive, Lasna | [`0xaC66a8EF6eBC09b9d6650aA963D245EfEEaa10F8`](https://lasna.reactscan.net/address/0xaC66a8EF6eBC09b9d6650aA963D245EfEEaa10F8) |
-| HurdlCallback and HurdlReactive, first version (replaced) | `0xe0779AA11fa2D5084AE20C2d3b34FdffD7125cC0`, `0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0` |
+| HurdlHook, Unichain Sepolia | [`0x8d1Eb642C42054e9C11c5b44341392Cac077d080`](https://sepolia.uniscan.xyz/address/0x8d1Eb642C42054e9C11c5b44341392Cac077d080) |
+| HurdlLens, Unichain Sepolia | [`0xbB303Db4a44D3026D6230021653183793BB6b128`](https://sepolia.uniscan.xyz/address/0xbB303Db4a44D3026D6230021653183793BB6b128) |
+| HurdlCallback, Unichain Sepolia | [`0x27DCc575Db7D8dD22A87581d8133379FdFd4dAce`](https://sepolia.uniscan.xyz/address/0x27DCc575Db7D8dD22A87581d8133379FdFd4dAce) |
+| HurdlReactive, Lasna | [`0xd4C5eAd9af3a95c4DC2630A792690759168395C0`](https://lasna.reactscan.net/address/0xd4C5eAd9af3a95c4DC2630A792690759168395C0) |
+| Previous hook, replaced Dec 3 (see below) | `0x11087bf590e57FA35E6d62B246ce22b015769080`, with callback `0x69e4ec03Bd670E676F57426f404610d269e177E7` and reactive `0xaC66a8EF6eBC09b9d6650aA963D245EfEEaa10F8` |
+| First callback and reactive, replaced Nov 30 | `0xe0779AA11fa2D5084AE20C2d3b34FdffD7125cC0`, `0xC67D94330F9f4e1DFb99eD647Bcc250aff638aF0` |
 
 Callbacks that fired on Unichain Sepolia, sent by Reactive's callback proxy:
 
-- **De-risk, current version:** [`0x34807d8a…`](https://sepolia.uniscan.xyz/tx/0x34807d8a0f4a83e80db9259660c0174422c1111c9585acb89582e301cb8dad7f) followed a single 400-tick swap after a long quiet spell, the case the first version missed. The vault held no position at the time, so it froze the curator but had no liquidity to pull.
-- **De-risk, first version:** [`0xe3aa3eca…`](https://sepolia.uniscan.xyz/tx/0xe3aa3eca0efdf03d95ff5c5a597bdcb56d7eccfc19a79c3cead325fb07e6a3ce) followed a 405-tick move. The callback measured a 397-tick gap from the reference on-chain, pulled all the vault's liquidity and froze the curator.
-- **CRON checkpoint, first version:** [`0x01bd725e…`](https://sepolia.uniscan.xyz/tx/0x01bd725ed93348aa2c543219288f65b42bf0b6e9f2b89633d4e9b8e3689e6086) relayed a checkpoint with no manual trigger. The current version follows the slower Cron10000, about every three hours.
+- **De-risk on the current hook:** [`0x1cef9682…`](https://sepolia.uniscan.xyz/tx/0x1cef9682f82d8a21109756d89b5b792742d2707761564fc4ff7b600796ff5d47) followed a 4% drop within five seconds. It pulled the liquidity and froze the curator, and recorded `FeeDeferred` instead of paying a fee, because the reference had not yet caught up with the move.
+- **De-risk after the detector fix:** [`0x34807d8a…`](https://sepolia.uniscan.xyz/tx/0x34807d8a0f4a83e80db9259660c0174422c1111c9585acb89582e301cb8dad7f) caught a single 400-tick swap after a quiet spell, the case the first detector missed.
+- **First de-risk:** [`0xe3aa3eca…`](https://sepolia.uniscan.xyz/tx/0xe3aa3eca0efdf03d95ff5c5a597bdcb56d7eccfc19a79c3cead325fb07e6a3ce) followed a 405-tick move and pulled all the vault's liquidity.
+- **First CRON checkpoint:** [`0x01bd725e…`](https://sepolia.uniscan.xyz/tx/0x01bd725ed93348aa2c543219288f65b42bf0b6e9f2b89633d4e9b8e3689e6086) relayed a checkpoint with no manual trigger.
 
-The sentinel was moved to the current callback through the hook's 15-minute timelock.
+**Why the hook was redeployed on Dec 3.** Rehearsing the demo exposed a fee bug. Right after a sharp move the reference price lags, and liquidity that has just traded at the new price is valued at the old one, so the vault briefly looks ahead of holding when it is behind. The de-risk that follows settled the fee at that moment and paid the curator. It happened on the previous hook, where a test price push minted 3.5287 fee shares. The hook now defers the fee while spot is more than a quarter of the deviation guard away from the reference, and settles it at the next accrual after the reference catches up. A test reproduces the case, and the live de-risk above shows the fix.
 
 ## Status
 
@@ -225,10 +227,10 @@ The submission deadline is December 3, 2026.
 |---|---|
 | Hook: vault, alpha ledger, guardrails, sentinel, timelock, gates | Done |
 | Reactive contract and Unichain callback | Done |
-| Unit, fuzz, invariant and integration tests | Done, 78 passing |
+| Unit, fuzz, invariant and integration tests | Done, 79 passing |
 | Replay harness and results | Done |
 | Deployment scripts, rehearsed on forks | Done |
-| Unichain Sepolia: hook, lens and pool | Live; deposit, trades, fee checkpoint and rebalance run |
+| Unichain Sepolia: hook, lens and pool | Live, redeployed Dec 3 with the fee fix; deposit, trades, checkpoints and rebalances run |
 | Reactive contract on Lasna and Unichain callback | Live; CRON checkpoint and de-risk callbacks have fired |
 | Frontend: landing page (Next.js) | Done |
 | Frontend: vault dashboard | Done, reading the live vault |

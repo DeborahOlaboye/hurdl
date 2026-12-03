@@ -133,6 +133,9 @@ export async function readHistory() {
         points.push({ time: l.time, nav: toNum(ev.args.nav), hodl: toNum(ev.args.hodl), e: toNum(ev.args.alphaIndex), mark: toNum(ev.args.highWaterMark) });
         push("Checkpoint", ev.args.feeShares > 0n ? `${n(ev.args.feeShares, 4)} fee shares minted to the curator` : `E ${toNum(ev.args.alphaIndex).toFixed(4)} · no fee due`);
         break;
+      case "FeeDeferred":
+        push("Fee deferred", `Reference ${Math.abs(ev.args.spotTick - ev.args.referenceTick)} ticks behind spot · settles once it catches up`);
+        break;
       case "Rebalanced":
         push("Rebalance", `Range ${price(ev.args.newTickLower)} – ${price(ev.args.newTickUpper)} tUSD · cost ${n(ev.args.cost)} tUSD`);
         break;

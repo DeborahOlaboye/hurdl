@@ -193,6 +193,9 @@ contract HurdlHook is BaseHook, IUnlockCallback, IHurdlHook, ERC20, Ownable2Step
     );
     event FeesCollected(uint256 amount0, uint256 amount1, uint256 value);
     event Checkpointed(uint256 nav, uint256 hodl, uint256 alphaIndex, uint256 highWaterMark, uint256 feeShares);
+    /// @notice The performance fee was not settled because the reference price was still
+    /// catching up with a move.
+    event FeeDeferred(int24 spotTick, int24 referenceTick);
     event Rebalanced(
         int24 oldTickLower,
         int24 oldTickUpper,
@@ -465,7 +468,7 @@ contract HurdlHook is BaseHook, IUnlockCallback, IHurdlHook, ERC20, Ownable2Step
         uint160 sqrtRef = TickMath.getSqrtPriceAtTick(refTick);
 
         _collectFees(true, sqrtRef);
-        _crystallize(sqrtRef);
+        _crystallize(sqrtRef, refTick);
 
         uint256 supply = totalSupply();
         uint256 shares;
@@ -544,7 +547,7 @@ contract HurdlHook is BaseHook, IUnlockCallback, IHurdlHook, ERC20, Ownable2Step
         (bool ok, int24 refTick) = _reference();
         uint160 sqrtRef = ok ? TickMath.getSqrtPriceAtTick(refTick) : 0;
         _collectFees(ok, sqrtRef);
-        if (ok) _crystallize(sqrtRef);
+        if (ok) _crystallize(sqrtRef, refTick);
 
         uint256 supply = totalSupply();
         uint128 dL = FullMath.mulDiv(liquidity, shares, supply).toUint128();
@@ -584,7 +587,7 @@ contract HurdlHook is BaseHook, IUnlockCallback, IHurdlHook, ERC20, Ownable2Step
         uint160 sqrtRef = TickMath.getSqrtPriceAtTick(refTick);
 
         _collectFees(true, sqrtRef);
-        _crystallize(sqrtRef);
+        _crystallize(sqrtRef, refTick);
         uint256 navBefore = _navValue(sqrtRef);
 
         int24 oldLower = tickLower;
@@ -655,7 +658,7 @@ contract HurdlHook is BaseHook, IUnlockCallback, IHurdlHook, ERC20, Ownable2Step
         (bool ok, int24 refTick) = _reference();
         uint160 sqrtRef = ok ? TickMath.getSqrtPriceAtTick(refTick) : 0;
         _collectFees(ok, sqrtRef);
-        if (ok) _crystallize(sqrtRef);
+        if (ok) _crystallize(sqrtRef, refTick);
 
         if (liquidity > 0) {
             (uint256 r0, uint256 r1) = _removeLiquidity(liquidity);
@@ -674,7 +677,7 @@ contract HurdlHook is BaseHook, IUnlockCallback, IHurdlHook, ERC20, Ownable2Step
         (bool ok, int24 refTick) = _reference();
         uint160 sqrtRef = ok ? TickMath.getSqrtPriceAtTick(refTick) : 0;
         _collectFees(ok, sqrtRef);
-        if (ok) _crystallize(sqrtRef);
+        if (ok) _crystallize(sqrtRef, refTick);
         _settleDeltas();
         return abi.encode(ok);
     }
@@ -702,9 +705,20 @@ contract HurdlHook is BaseHook, IUnlockCallback, IHurdlHook, ERC20, Ownable2Step
     }
 
     /// @dev Settles the performance fee at the current index. See AlphaLedger.
-    function _crystallize(uint160 sqrtRef) internal {
+    ///
+    /// Skipped while spot is more than a quarter of the deviation guard away from the
+    /// reference. Right after a sharp move the reference lags, and liquidity that just traded
+    /// at the new price is valued at the old one, so the vault briefly looks ahead of holding
+    /// when it is behind. Settling then would pay the curator for a gain that disappears once
+    /// the reference catches up. The fee is settled at the next accrual after it has.
+    function _crystallize(uint160 sqrtRef, int24 refTick) internal {
         uint256 supply = totalSupply();
         if (supply == 0) return;
+        (, int24 spotTick,,) = poolManager.getSlot0(poolId);
+        if (_absDiff(spotTick, refTick) > _config.maxSpotDeviation / 4) {
+            emit FeeDeferred(spotTick, refTick);
+            return;
+        }
         uint256 nav = _navValue(sqrtRef);
         uint256 hodl = _hodlValue(sqrtRef);
         uint256 e = AlphaLedger.index(nav, hodl);
