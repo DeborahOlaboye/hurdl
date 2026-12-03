@@ -74,7 +74,10 @@ export function useVault() {
   useEffect(() => {
     const eth = window.ethereum;
     if (!eth?.on) return;
-    const onAccounts = (a: Address[]) => setUser(a[0]);
+    // Follow account switches in the wallet, but never reconnect a page the user disconnected.
+    const onAccounts = (a: Address[]) => {
+      if (userRef.current) setUser(a[0]);
+    };
     eth.on("accountsChanged", onAccounts);
     return () => eth.removeListener("accountsChanged", onAccounts);
   }, []);
@@ -89,6 +92,17 @@ export function useVault() {
       setUser(a);
     } catch (e) {
       setMessage({ head: "Not connected.", text: explain(e) });
+    }
+  }, []);
+
+  /** Forget the wallet here, and ask the wallet to forget this site where it supports that. */
+  const disconnect = useCallback(async () => {
+    setUser(undefined);
+    setMessage(undefined);
+    try {
+      await window.ethereum?.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] } as never);
+    } catch {
+      // Not every wallet supports revoking. The page is disconnected either way.
     }
   }, []);
 
@@ -138,6 +152,6 @@ export function useVault() {
     [connect, refresh],
   );
 
-  return { vault, reactive, history, user, error, message, setMessage, busy, refresh, connect, send };
+  return { vault, reactive, history, user, error, message, setMessage, busy, refresh, connect, disconnect, send };
 }
 export type VaultCtx = ReturnType<typeof useVault>;

@@ -55,15 +55,20 @@ export function Dashboard() {
             <span className={s.live} aria-hidden />
             Live data
           </span>
-          <button type="button" className={s.connect} onClick={() => (user ? void ctx.refresh() : void ctx.connect())}>
-            {user ? (
-              <>
-                {user.slice(0, 6)}…{user.slice(-4)} <span aria-label="Refresh">↻</span>
-              </>
-            ) : (
-              "Connect wallet"
-            )}
-          </button>
+          {user ? (
+            <div className={s.wallet}>
+              <button type="button" className={s.connect} title="Refresh" onClick={() => void ctx.refresh(true)}>
+                {user.slice(0, 6)}…{user.slice(-4)} <span aria-hidden>↻</span>
+              </button>
+              <button type="button" className={s.disconnect} disabled={ctx.busy} onClick={() => void ctx.disconnect()}>
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            <button type="button" className={s.connect} onClick={() => void ctx.connect()}>
+              Connect wallet
+            </button>
+          )}
         </div>
       </nav>
 

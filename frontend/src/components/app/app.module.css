@@ -19,9 +19,15 @@
 /* The pill wraps onto two rows on phones, where a full 999px radius would cut into the content. */
 .navInner { border-radius: 32px; }
 .navNote { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.wallet { display: flex; gap: 6px; flex-wrap: nowrap; }
+.root .connect, .root .disconnect { white-space: nowrap; }
+.root .disconnect { font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--rule); background: rgba(255, 255, 255, 0.03); color: var(--fg); }
+.root .disconnect:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.root .disconnect:disabled { opacity: 0.45; }
 @media (max-width: 520px) {
   .navNote { display: none; }
-  .navInner { border-radius: 999px; }
+  .navInner { border-radius: 28px; }
+  .root .connect, .root .disconnect { padding: 9px 14px; }
 }
 .live { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); animation: pulse 1.6s infinite; flex: none; }
 .root .connect { display: flex; align-items: center; gap: 8px; background: var(--acc); color: var(--on-acc); border: 0; font-weight: 600; font-size: 14px; padding: 10px 18px; border-radius: 999px; transition: transform 0.2s; }
