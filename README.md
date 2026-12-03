@@ -81,6 +81,28 @@ The callback contract on Unichain is the vault's sentinel. Before pulling liquid
 
 A pluggable gate can restrict who deposits and who can receive shares. Two are included: an owner-managed allowlist, for example for KYC'd LPs, and a token-holding check. Withdrawals never consult the gate.
 
+## Partner integrations
+
+### Reactive Network
+
+Hurdl's automation is a reactive contract on Reactive's Lasna testnet that calls back into Unichain Sepolia. It is deployed and has fired on-chain; the callback transactions are linked under [Deployment](#deployment).
+
+| What | Where in the code |
+|---|---|
+| Subscribes to a CRON cadence and to the pool's Swap events on Unichain, filtered by pool id | [HurdlReactive.sol:83](contracts/src/reactive/HurdlReactive.sol#L83), [HurdlReactive.sol:97](contracts/src/reactive/HurdlReactive.sol#L97) |
+| `react()`: a CRON tick requests a checkpoint | [HurdlReactive.sol:117-122](contracts/src/reactive/HurdlReactive.sol#L117-L122) |
+| Move detector: a swap that moves the price past the threshold requests a de-risk | [HurdlReactive.sol:139-163](contracts/src/reactive/HurdlReactive.sol#L139-L163) |
+| Callback request through `requestCallbackV_1_0` | [HurdlReactive.sol:178](contracts/src/reactive/HurdlReactive.sol#L178) |
+| Callback receiver on Unichain, built on `AbstractCallback`: accepts only Reactive's callback proxy and this reactive contract, enforces gas floors, then acts as the vault's sentinel | [HurdlCallback.sol:52](contracts/src/reactive/HurdlCallback.sol#L52) (checkpoint), [HurdlCallback.sol:61](contracts/src/reactive/HurdlCallback.sol#L61) (de-risk) |
+| Hook entry points the callback calls | [HurdlHook.sol:375](contracts/src/HurdlHook.sol#L375) `deRisk()`, [HurdlHook.sol:392](contracts/src/HurdlHook.sol#L392) `checkpoint()` |
+| Tests | [HurdlReactive.t.sol](contracts/test/reactive/HurdlReactive.t.sol), [HurdlSentinelIntegration.t.sol](contracts/test/HurdlSentinelIntegration.t.sol) |
+| Deployment scripts | [DeployReactive](contracts/script/DeployReactive.s.sol), [DeployCallback](contracts/script/DeployCallback.s.sol), [ConfigureReactive](contracts/script/ConfigureReactive.s.sol), [RotateSentinel](contracts/script/RotateSentinel.s.sol) |
+| Dashboard reads the reactive contract's state on Lasna | [vault.ts:37](frontend/src/lib/vault.ts#L37), shown in the Sentinel tab |
+
+### Unichain
+
+The hook, lens, pool and callback contract are deployed on Unichain Sepolia; addresses are under [Deployment](#deployment) and in [deployments/1301.json](contracts/deployments/1301.json). The dashboard reads and writes the vault there ([chain.ts](frontend/src/lib/chain.ts)).
+
 ## Measuring the claim: a replay on real swaps
 
 [Replay.t.sol](contracts/replay/Replay.t.sol) replays one week of the Unichain ETH/USDC 0.05% v4 pool. The tape aggregates 92,887 real swaps between Nov 19 and Nov 26, 2026 into 2,016 five-minute steps; individual swaps are not replayed one by one. Over the week ETH went from $1,793 to $1,701, with a low of $1,548 and a high of $1,839.
@@ -262,3 +284,6 @@ npm run build      # production build
 - [OpenZeppelin Uniswap Hooks](https://github.com/OpenZeppelin/uniswap-hooks) v1.2.1.
 - [Reactive Network](https://dev.reactive.network/), using `reactive-lib-omni`, on the Lasna testnet.
 - Target chain: Unichain Sepolia (chain id 1301).
+- Testnet tooling from dependencies, used unmodified: v4-core's `PoolSwapTest` and `PoolModifyLiquidityTest` routers, v4-periphery's `HookMiner`, solmate's `MockERC20` for the test tokens, and forge-std.
+
+All contract, test, replay and frontend code in this repository was written during the UHI11 Hookathon, November 16 to December 3, 2026. Third-party code enters only through the dependencies listed above.
