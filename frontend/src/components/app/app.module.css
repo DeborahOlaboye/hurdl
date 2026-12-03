@@ -155,3 +155,5 @@
 .feeRow b { text-align: right; }
 .take { margin-top: 16px; background: var(--tint); border-color: color-mix(in srgb, var(--acc) 35%, transparent); }
 .take p { margin-top: 8px; font-size: 15px; }
+
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
