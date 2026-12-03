@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, console} from "forge-std/Test.sol";
 import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 import {PoolSwapTest} from "@uniswap/v4-core/src/test/PoolSwapTest.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
@@ -30,6 +30,13 @@ contract HurdlHandler is Test {
 
     uint256 public withdrawCalls;
     uint256 public withdrawFailures;
+
+    /// Rebalances the handler attempted, and how many the hook accepted. A guardrail rejecting
+    /// a random range is expected; a suite where none ever succeeds would not test rebalancing.
+    uint256 public rebalanceCalls;
+    uint256 public rebalanceSuccesses;
+    mapping(bytes4 => uint256) public rebalanceRejections;
+    bytes4[] public rejectionReasons;
 
     constructor(
         HurdlHook hook_,
@@ -86,12 +93,22 @@ contract HurdlHandler is Test {
     }
 
     function rebalance(int24 halfWidthSeed, int24 offsetSeed, uint256 swapSeed, bool zeroForOne) external {
+        // A curator waits out a freeze or the cooldown before trying, as a real one would.
+        // Without this, random de-risks keep the curator frozen for most of each run and the
+        // rebalance path is barely exercised.
+        uint64 frozen = hook.frozenUntil();
+        if (block.timestamp < frozen) vm.warp(frozen);
+        uint64 last = hook.lastRebalance();
+        uint64 next = last + hook.config().minRebalanceInterval;
+        if (last != 0 && block.timestamp < next) vm.warp(next);
+
         (bool ok, int24 refTick) = hook.referenceTick();
         if (!ok) return;
         int24 spacing = 60;
         int24 half = int24(bound(int256(halfWidthSeed), 5, 40)) * spacing;
         int24 center = (refTick / spacing) * spacing + int24(bound(int256(offsetSeed), -3, 3)) * spacing;
         int256 swapAmount = -int256(bound(swapSeed, 0, 3e18));
+        rebalanceCalls++;
         vm.prank(manager_);
         try hook.rebalance(
             HurdlHook.RebalanceParams({
@@ -101,7 +118,17 @@ contract HurdlHandler is Test {
                 zeroForOne: zeroForOne,
                 sqrtPriceLimitX96: zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1
             })
-        ) {} catch {}
+        ) {
+            rebalanceSuccesses++;
+        } catch (bytes memory reason) {
+            bytes4 sel = reason.length >= 4 ? bytes4(reason) : bytes4(0);
+            if (rebalanceRejections[sel] == 0) rejectionReasons.push(sel);
+            rebalanceRejections[sel]++;
+        }
+    }
+
+    function rejectionReasonCount() external view returns (uint256) {
+        return rejectionReasons.length;
     }
 
     function deRisk() external {
@@ -168,5 +195,17 @@ contract HurdlInvariantTest is HurdlFixture {
         uint256 mark = hook.highWaterMark();
         assertGe(mark, lastMark);
         lastMark = mark;
+    }
+
+    /// Runs after the campaign. Fails if no random rebalance was accepted, since the invariants
+    /// would then say nothing about rebalancing, and logs why the rejected ones failed.
+    function afterInvariant() public view {
+        console.log("rebalance calls", handler.rebalanceCalls(), "accepted", handler.rebalanceSuccesses());
+        if (handler.rebalanceCalls() > 0) assertGt(handler.rebalanceSuccesses(), 0, "no rebalance was ever accepted");
+        for (uint256 i = 0; i < handler.rejectionReasonCount(); i++) {
+            bytes4 sel = handler.rejectionReasons(i);
+            console.logBytes4(sel);
+            console.log("  rejected", handler.rebalanceRejections(sel));
+        }
     }
 }

@@ -197,7 +197,6 @@ EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, co
 - The performance fee is settled at every accrual: deposits, withdrawals, rebalances and checkpoints. A gain that reverses after it was charged is not refunded, as with any high-water mark.
 - A configuration change takes effect without first settling the fee at the old rate. The timelock gives depositors the window to leave.
 - G3's slack is a setting, and the live vault has it at zero since [this change](https://sepolia.uniscan.xyz/tx/0x24880e38f4732de42eccb6202be1ce9573e634a859a45467ce2ffd4cdba7f39d). It launched at 2 bps per rebalance, which with the 10-minute cooldown would have let a hostile curator lose depositors up to about 2.9% a day. The cost of zero: a rebalance loses a few wei to rounding, so one made before any fee is earned is refused. A vault de-risked before earning a fee since its last rebalance cannot be redeployed until the owner raises the slack through the timelock. Withdrawals are unaffected. `DeployHurdl.s.sol` now starts new vaults at zero.
-- The invariant suite does not yet measure how often its random rebalances succeed, so its coverage of rebalancing is unproven.
 - Pools with native ETH are not supported. Both currencies must be ERC-20 tokens.
 - A manager bond held as first loss is designed but not built.
 
@@ -219,7 +218,7 @@ EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, co
 |---|---|---|
 | [HurdlHook.t.sol](contracts/test/HurdlHook.t.sol) | 34 | Deposits, withdrawals, the alpha fee, each guardrail, sentinel, timelock, pool creation, gates, oracle outage |
 | [HurdlHook.fuzz.t.sol](contracts/test/HurdlHook.fuzz.t.sol) | 3 | Rounding cannot be gamed through deposit-withdraw loops or many small withdrawals |
-| [HurdlInvariant.t.sol](contracts/test/invariant/HurdlInvariant.t.sol) | 5 | Under random actions: tokens back the books, booked liquidity matches the pool, withdrawals never fail, the mark never falls |
+| [HurdlInvariant.t.sol](contracts/test/invariant/HurdlInvariant.t.sol) | 5 | Under random actions, rebalances included: tokens back the books, booked liquidity matches the pool, withdrawals never fail, the mark never falls |
 | [AlphaLedger.t.sol](contracts/test/libraries/AlphaLedger.t.sol) | 6 | Fee maths, including a property test that the fee leaves everyone at the new mark |
 | [TwapOracle.t.sol](contracts/test/libraries/TwapOracle.t.sol) | 7 | TWAP maths, same-block manipulation, spacing, ring wrap-around |
 | [HurdlReactive.t.sol](contracts/test/reactive/HurdlReactive.t.sol) | 28 | Subscriptions, CRON and swap handling, the move detector, callback authentication, the gas floors, relays the hook rejects, an unready reference |
@@ -237,6 +236,8 @@ Line coverage from `forge coverage --ir-minimum`:
 | AllowlistGate, TokenHolderGate | 100% |
 
 The three internal libraries are left out of this table. In this via-IR build forge does not attribute their lines to them: it reports AlphaLedger as never run, although its own suite calls it directly. AlphaLedger and TwapOracle have the suites listed above, and Valuation runs through the hook tests.
+
+The invariant handler counts its rebalances. In five runs of 1,000 random calls each, 728 of 729 random rebalances passed the guardrails, and every invariant held. G3 rejected the other one. An earlier version of the handler let random de-risks freeze the curator for a day at a time, so few rebalances ran at all. The curator now waits out a freeze or cooldown before trying, and the suite fails if a run ends with no accepted rebalance. Rejections of out-of-bounds ranges are tested guardrail by guardrail in [HurdlHook.t.sol](contracts/test/HurdlHook.t.sol).
 
 ```bash
 cd contracts
