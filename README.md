@@ -13,7 +13,7 @@ Depositors pool tokens into a concentrated position that the hook owns and a cur
 Active LP management is sold on returns, but LP returns are mostly the market moving, not the manager adding value.
 
 - Over Oct 2025 to Oct 2026, positions in the eight busiest Uniswap v3 pools on Ethereum earned $41.6M in fees and lost $60.6M to price moves. That is a net loss of $20.4M against holding, after gas. Only 34% of closed positions beat holding ([Bitquery](https://bitquery.io/investigations/uniswap-v3-lp-returns)).
-- More than 99.99% of an LP's return variance is market exposure, not anything the LP controls ([Milionis et al.](https://arxiv.org/abs/2208.06046)).
+- In Uniswap v2's ETH-USDC pool, over 99.99% of LP return variance came from exposure to the ETH price; fees net of arbitrage losses explained the rest ([Milionis et al.](https://arxiv.org/abs/2208.06046)).
 - Liquidity managers still charge on gross swap fees or on vault value. A vault that rises 30% in a rally while lagging plain holding still pays its manager on the full 30%.
 - Lending vaults give curators timelocks, caps, allowlists and veto roles. LP range managers have no equivalent. Gamma lost funds to spot-price manipulation of its share accounting, and Bunni v2 was drained of $8.4M through a share-rounding error.
 

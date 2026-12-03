@@ -50,9 +50,9 @@ export function Problem() {
         <div className={`${s.statCard} ${s.statCardSpread}`}>
           <div className={s.statBig}>99.99%</div>
           <div>
-            <b>Of LP return variance is market exposure</b>{" "}
+            <b>Of LP return variance came from the ETH price</b>{" "}
             <span className={s.muted}>
-              — not anything the LP controls. (<a href="https://arxiv.org/abs/2208.06046">Milionis et al.</a>)
+              in Uniswap v2&apos;s ETH-USDC pool. Fees net of arbitrage losses explained the rest. (<a href="https://arxiv.org/abs/2208.06046">Milionis et al.</a>)
             </span>
           </div>
         </div>
