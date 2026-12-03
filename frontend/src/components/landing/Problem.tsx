@@ -37,34 +37,36 @@ export function Problem() {
           </div>
         </div>
 
-        <div className={s.statCard}>
-          <div className={s.ring}>
-            <div className={s.ringInner}>34%</div>
+        <div className={s.statRow}>
+          <div className={s.statCard}>
+            <div className={s.ring}>
+              <div className={s.ringInner}>34%</div>
+            </div>
+            <div>
+              <b>Of closed positions beat holding.</b>{" "}
+              <span className={s.muted}>Two in three would have been better off doing nothing.</span>
+            </div>
           </div>
-          <div>
-            <b>Of closed positions beat holding.</b>{" "}
-            <span className={s.muted}>Two in three would have been better off doing nothing.</span>
-          </div>
-        </div>
 
-        <div className={`${s.statCard} ${s.statCardSpread}`}>
-          <div className={s.statBig}>99.99%</div>
-          <div>
-            <b>Of LP return variance came from the ETH price</b>{" "}
-            <span className={s.muted}>
-              in Uniswap v2&apos;s ETH-USDC pool. Fees net of arbitrage losses explained the rest. (<a href="https://arxiv.org/abs/2208.06046">Milionis et al.</a>)
-            </span>
+          <div className={`${s.statCard} ${s.statCardSpread}`}>
+            <div className={s.statBig}>99.99%</div>
+            <div>
+              <b>Of LP return variance came from the ETH price</b>{" "}
+              <span className={s.muted}>
+                in Uniswap v2&apos;s ETH-USDC pool. Fees net of arbitrage losses explained the rest. (<a href="https://arxiv.org/abs/2208.06046">Milionis et al.</a>)
+              </span>
+            </div>
           </div>
-        </div>
 
-        <div className={`${s.statCard} ${s.statCardSpread}`}>
-          <div className={s.statBig}>$8.4M</div>
-          <div>
-            <b>Drained from Bunni v2</b>{" "}
-            <span className={s.muted}>
-              through a share-rounding error. Gamma lost funds to spot-price manipulation. Range managers have no
-              curator controls.
-            </span>
+          <div className={`${s.statCard} ${s.statCardSpread}`}>
+            <div className={s.statBig}>$8.4M</div>
+            <div>
+              <b>Drained from Bunni v2</b>{" "}
+              <span className={s.muted}>
+                through a share-rounding error. Gamma lost funds to spot-price manipulation. Range managers have no
+                curator controls.
+              </span>
+            </div>
           </div>
         </div>
       </div>

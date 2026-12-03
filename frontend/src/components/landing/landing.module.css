@@ -532,6 +532,17 @@
 .statCardSpread {
   justify-content: space-between;
 }
+/* The three stat cards share a full-width row; a card that wraps alone grows to fill it. */
+.statRow {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.statRow > * {
+  flex: 1 1 260px;
+  min-width: 0;
+}
 .ring {
   width: 124px;
   height: 124px;
