@@ -225,6 +225,8 @@ START_TICK=<pool tick> forge script script/ConfigureReactive.s.sol --rpc-url las
 
 Then [Demo.s.sol](contracts/script/Demo.s.sol) walks through deposits, trades, checkpoints, rebalances and a sharp move.
 
+The Unichain Sepolia contracts are verified on Uniscan, including the test tokens and the routers.
+
 | Deployment | Address |
 |---|---|
 | HurdlHook, Unichain Sepolia | [`0x8d1Eb642C42054e9C11c5b44341392Cac077d080`](https://sepolia.uniscan.xyz/address/0x8d1Eb642C42054e9C11c5b44341392Cac077d080) |
@@ -286,6 +288,10 @@ npm run build      # production build
 - [OpenZeppelin Uniswap Hooks](https://github.com/OpenZeppelin/uniswap-hooks) v1.2.1.
 - [Reactive Network](https://dev.reactive.network/), using `reactive-lib-omni`, on the Lasna testnet.
 - Target chain: Unichain Sepolia (chain id 1301).
-- Testnet tooling from dependencies, used unmodified: v4-core's `PoolSwapTest` and `PoolModifyLiquidityTest` routers, v4-periphery's `HookMiner`, solmate's `MockERC20` for the test tokens, and forge-std.
+- Testnet and test tooling from dependencies, used unmodified: v4-core's `PoolSwapTest` and `PoolModifyLiquidityTest` routers and its `Deployers` test fixture, v4-periphery's `HookMiner`, solmate's `MockERC20` for the test tokens, and forge-std.
 
 All contract, test, replay and frontend code in this repository was written during the UHI11 Hookathon, November 16 to December 3, 2026. Third-party code enters only through the dependencies listed above.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
