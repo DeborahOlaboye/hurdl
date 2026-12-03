@@ -95,7 +95,7 @@ async function recentLogs(): Promise<RawLog[]> {
 }
 
 const n = (x: bigint, d = 2) => toNum(x).toLocaleString("en-US", { maximumFractionDigits: d });
-const usd = (t: number) => "$" + Math.round(tickToPrice(t)).toLocaleString("en-US");
+const price = (t: number) => Math.round(tickToPrice(t)).toLocaleString("en-US");
 
 export async function readHistory() {
   let logs: RawLog[];
@@ -134,7 +134,7 @@ export async function readHistory() {
         push("Checkpoint", ev.args.feeShares > 0n ? `${n(ev.args.feeShares, 4)} fee shares minted to the curator` : `E ${toNum(ev.args.alphaIndex).toFixed(4)} · no fee due`);
         break;
       case "Rebalanced":
-        push("Rebalance", `Range ${usd(ev.args.newTickLower)} – ${usd(ev.args.newTickUpper)} · cost ${n(ev.args.cost)} tUSD`);
+        push("Rebalance", `Range ${price(ev.args.newTickLower)} – ${price(ev.args.newTickUpper)} tUSD · cost ${n(ev.args.cost)} tUSD`);
         break;
       case "DeRisked":
         push("De-risk", "Sentinel pulled all liquidity and froze the curator");

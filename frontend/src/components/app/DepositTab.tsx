@@ -3,7 +3,7 @@ import { parseEther } from "viem";
 import s from "./app.module.css";
 import { explain, type Call, type VaultCtx } from "./useVault";
 import { composition, pendingFee } from "./VaultTab";
-import { money, num, signedPct } from "./format";
+import { amount, tusd, num, signedPct } from "./format";
 import { ADDR, client, hookAbi, lensAbi, tokenAbi } from "@/lib/chain";
 import { tickToPrice, toNum } from "@/lib/math";
 import type { Vault } from "@/lib/vault";
@@ -40,10 +40,16 @@ export function DepositTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
       <div className={s.panel}>
         <div className={s.cell}>
           <div className={s.kicker}>Your position</div>
-          <div className={s.pos34}>{nav === undefined ? "—" : money(nav * frac)}</div>
-          <div className={s.small}>
-            {num(toNum(v.shares))} shares · {signedPct(frac * 100, 3)} of vault
-          </div>
+          {ctx.user ? (
+            <>
+              <div className={s.pos34}>{nav === undefined ? "—" : tusd(nav * frac)}</div>
+              <div className={s.small}>
+                {num(toNum(v.shares))} shares · {signedPct(frac * 100, 3)} of vault
+              </div>
+            </>
+          ) : (
+            <p>Connect a wallet to see your position.</p>
+          )}
         </div>
         <div className={s.cell}>
           <div className={s.b}>Exit is always open</div>
@@ -139,7 +145,7 @@ function Deposit({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
         <input className={`${s.input} ${s.inputDash}`} readOnly value={preview ? num(toNum(preview.usd)) : "—"} />
       </label>
       <div className={s.rule2}>
-        <Line label={v.snap.referenceOk ? "Deposit value at reference" : "Deposit value at spot"} value={money(value)} />
+        <Line label={v.snap.referenceOk ? "Deposit value at reference" : "Deposit value at spot"} value={tusd(value)} />
         <Line label="Shares minted (estimate)" value={preview ? num(toNum(preview.shares)) : "—"} />
         <Line label="Basket grows by" value={preview && v.snap.totalSupply > 0n ? "×" + (1 + toNum(preview.shares) / toNum(v.snap.totalSupply)).toFixed(5) : "—"} />
         <Line label="Deposit gate" value={gated ? "On · checked on-chain" : "Open · no gate set"} />
@@ -185,7 +191,7 @@ function Withdraw({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
       <div className={s.rule2}>
         <Line label="Shares burned" value={num(toNum(shares))} />
         <Line label="You receive (estimate)" value={`${num(out.eth, 3)} tETH + ${num(out.usd, 0)} tUSD`} />
-        <Line label="Vault fee settled first" value={v.snap.referenceOk ? money(pendingFee(v)) : "Skipped · no reference"} />
+        <Line label="Vault fee settled first" value={v.snap.referenceOk ? tusd(pendingFee(v)) : "Skipped · no reference"} />
       </div>
       <button
         type="button"

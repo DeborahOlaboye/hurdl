@@ -11,7 +11,7 @@ import { DepositTab } from "./DepositTab";
 import { CurateTab } from "./CurateTab";
 import { SentinelTab } from "./SentinelTab";
 import { ReplayTab } from "./ReplayTab";
-import { money, signedPct, until } from "./format";
+import { amount, tusd, signedPct, until } from "./format";
 import { ADDR, EXPLORER } from "@/lib/chain";
 import { tickToPrice } from "@/lib/math";
 
@@ -83,8 +83,8 @@ export function Dashboard() {
         </div>
 
         <div className={s.facts}>
-          <Fact label="Spot" value={money(spot)} />
-          <Fact label="Reference (TWAP)" value={v && !v.snap.referenceOk ? "Not ready" : money(ref)} />
+          <Fact label="Spot" value={tusd(spot)} />
+          <Fact label="Reference (TWAP)" value={v && !v.snap.referenceOk ? "Not ready" : tusd(ref)} />
           <Fact label="Deviation" value={dev === undefined ? "—" : signedPct(dev * 100)} warn={!!wide} />
           <Fact label="Vault state" value={state} warn={!!idle || !!frozen} />
         </div>

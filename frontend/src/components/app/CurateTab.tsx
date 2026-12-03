@@ -3,7 +3,7 @@ import { BaseError, ContractFunctionRevertedError } from "viem";
 import s from "./app.module.css";
 import type { VaultCtx } from "./useVault";
 import { composition, priceWindow } from "./VaultTab";
-import { money, num, signedPct, until } from "./format";
+import { amount, tusd, num, signedPct, until } from "./format";
 import { ADDR, TICK_SPACING, client, hookAbi } from "@/lib/chain";
 import { MAX_SQRT_LIMIT, MIN_SQRT_LIMIT, alignTick, priceToTick, reRatioSwap, tickToPrice, toNum } from "@/lib/math";
 import type { Vault } from "@/lib/vault";
@@ -111,11 +111,11 @@ export function CurateTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
         <p className={s.intro}>The hook removes liquidity, swaps to the new ratio and re-adds it in one unlock. Every limit is checked on-chain.</p>
         <div className={s.pair}>
           <label className={s.field}>
-            <span className={s.fieldLabel}>Lower price</span>
+            <span className={s.fieldLabel}>Lower price · tUSD per tETH</span>
             <input className={s.input} value={loIn} inputMode="decimal" onChange={(e) => setLo(e.target.value)} />
           </label>
           <label className={s.field}>
-            <span className={s.fieldLabel}>Upper price</span>
+            <span className={s.fieldLabel}>Upper price · tUSD per tETH</span>
             <input className={s.input} value={hiIn} inputMode="decimal" onChange={(e) => setHi(e.target.value)} />
           </label>
         </div>
@@ -140,9 +140,9 @@ export function CurateTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
           {v.snap.referenceOk && <div className={s.tick} style={{ left: w.at(tickToPrice(ref)), background: "var(--fg)" }} />}
         </div>
         <div className={s.axis}>
-          <span>{money(w.lo)}</span>
+          <span>{amount(w.lo)}</span>
           <span>Dashed: current · Solid: proposed</span>
-          <span>{money(w.hi)}</span>
+          <span>{amount(w.hi)}</span>
         </div>
         <button
           type="button"
@@ -155,7 +155,7 @@ export function CurateTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
         </button>
         <div className={s.small} style={{ marginTop: 8 }}>
           {note}
-          {usable && ` Aligned to ${money(tickToPrice(lower))} – ${money(tickToPrice(upper))}.`}
+          {usable && ` Aligned to ${amount(tickToPrice(lower))} – ${amount(tickToPrice(upper))} tUSD.`}
         </div>
       </div>
       <div>

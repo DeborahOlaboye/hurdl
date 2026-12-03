@@ -1,4 +1,7 @@
-export const money = (n?: number) => (n === undefined || !Number.isFinite(n) ? "—" : (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 10 ? 2 : 0 }));
+/** Amounts and prices from the vault. They are in tUSD, a test token, so they carry no "$". */
+export const amount = (n?: number) =>
+  n === undefined || !Number.isFinite(n) ? "—" : (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 10 ? 2 : 0 });
+export const tusd = (n?: number) => (n === undefined || !Number.isFinite(n) ? "—" : `${amount(n)} tUSD`);
 export const num = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 export const signedPct = (n: number, d = 2) => (n < 0 ? "−" : "") + Math.abs(n).toFixed(d) + "%";
 

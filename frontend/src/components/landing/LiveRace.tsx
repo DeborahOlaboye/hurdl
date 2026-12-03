@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import s from "./landing.module.css";
-import { usd } from "@/lib/format";
 import { toNum } from "@/lib/math";
 
 interface Race {
@@ -85,7 +84,7 @@ export function LiveRace() {
       <div className={s.raceStats}>
         <Stat label="Excess index" value={race?.e?.toFixed(4)} accent />
         <Stat label="The hurdle" value={race?.mark.toFixed(4)} />
-        <Stat label="Fees paid" value={race?.fees === undefined ? undefined : usd(race.fees)} />
+        <Stat label="Fees paid" value={race?.fees === undefined ? undefined : `${Math.round(race.fees).toLocaleString("en-US")} tUSD`} />
       </div>
       <div className={s.raceNote}>
         <span className={s.raceNoteE}>E</span>

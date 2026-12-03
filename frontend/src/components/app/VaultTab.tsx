@@ -1,9 +1,22 @@
 import s from "./app.module.css";
 import type { VaultCtx } from "./useVault";
-import { ago, money, num, signedPct } from "./format";
+import { ago, amount, tusd, num, signedPct } from "./format";
 import { ADDR, EXPLORER, hookAbi } from "@/lib/chain";
 import { amountsAt, tickToPrice, toNum } from "@/lib/math";
-import type { Vault } from "@/lib/vault";
+import type { Vault, VaultEvent } from "@/lib/vault";
+
+/** Runs of identical events, newest first, so a quiet vault's routine checkpoints take one row. */
+function group(events: VaultEvent[]) {
+  const out: { first: VaultEvent; count: number; lastTime: number }[] = [];
+  for (const ev of events) {
+    const prev = out[out.length - 1];
+    if (prev && prev.first.kind === ev.kind && prev.first.detail === ev.detail) {
+      prev.count++;
+      prev.lastTime = ev.time;
+    } else out.push({ first: ev, count: 1, lastTime: ev.time });
+  }
+  return out;
+}
 
 export function composition(v: Vault) {
   const a = amountsAt(v.snap.spotTick, v.snap.tickLower, v.snap.tickUpper, Number(v.snap.liquidity));
@@ -46,11 +59,11 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
   return (
     <>
       <div className={s.stats}>
-        <Stat label="Vault value" big={money(nav)} small={`${num(c.eth, 2)} tETH + ${num(c.usd, 0)} tUSD`} />
-        <Stat label="HODL basket" big={money(hodl)} small={`${num(toNum(v.snap.basket0), 2)} tETH + ${num(toNum(v.snap.basket1), 0)} tUSD`} />
+        <Stat label="Vault value" big={tusd(nav)} small={`${num(c.eth, 2)} tETH + ${num(c.usd, 0)} tUSD`} />
+        <Stat label="HODL basket" big={tusd(hodl)} small={`${num(toNum(v.snap.basket0), 2)} tETH + ${num(toNum(v.snap.basket1), 0)} tUSD`} />
         <Stat label="Excess index E" big={e === undefined ? "—" : e.toFixed(4)} small={e === undefined ? "Reference not ready" : `${signedPct((e - 1) * 100)} vs holding`} accent />
         <Stat label="High-water mark" big={mark.toFixed(4)} small={`Fee rate ${v.config.performanceFeeBps / 100}%`} />
-        <Stat label="Pending fee" big={ok ? money(pendingFee(v)) : "—"} small="Paid in shares at checkpoint" />
+        <Stat label="Pending fee" big={ok ? tusd(pendingFee(v)) : "—"} small="Paid in shares at checkpoint" />
       </div>
 
       <div className={s.two}>
@@ -58,7 +71,7 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
           title="Vault vs HODL basket"
           pts={pts}
           lines={[{ get: (p) => p.hodl, name: "Basket", color: "var(--fg)", width: 1.5 }, { get: (p) => p.nav, name: "Vault", color: "var(--acc)", width: 2.5 }]}
-          fmt={money}
+          fmt={tusd}
           caption="Deposits and withdrawals move both lines"
           start={start}
         />
@@ -87,15 +100,15 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
               <div className={s.tick} style={{ left: w.at(tickToPrice(v.snap.spotTick)), background: "var(--acc)" }} />
             </div>
             <div className={s.axis}>
-              <span>{money(w.lo)}</span>
-              <span>{money((w.lo + w.hi) / 2)}</span>
-              <span>{money(w.hi)}</span>
+              <span>{amount(w.lo)}</span>
+              <span>{amount((w.lo + w.hi) / 2)} tUSD per tETH</span>
+              <span>{amount(w.hi)}</span>
             </div>
             <div className={s.mini}>
-              <Mini label="Range" value={`${money(lo)} – ${money(hi)}`} />
+              <Mini label="Range" value={`${amount(lo)} – ${amount(hi)} tUSD`} />
               <Mini label="Width" value={signedPct(((hi - lo) / ((hi + lo) / 2)) * 100, 1)} />
               <Mini label="In range" value={idle ? "Idle" : inRange ? "Yes" : "No"} />
-              <Mini label="Your shares" value={num(toNum(v.shares))} />
+              {ctx.user && <Mini label="Your shares" value={num(toNum(v.shares))} />}
             </div>
             <div className={s.legend} style={{ marginTop: 12 }}>
               <span className={s.key}>
@@ -119,12 +132,17 @@ export function VaultTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
           </div>
           <div className={s.rule2}>
             {!ctx.history && <div className={s.event}><span /><span className={s.muted}>Loading activity…</span></div>}
-            {ctx.history?.events.slice(0, 8).map((ev) => (
-              <div key={ev.id} className={s.event}>
-                <span className={s.muted}>{ago(v.now - ev.time)}</span>
+            {group(ctx.history?.events ?? []).slice(0, 8).map((g) => (
+              <div key={g.first.id} className={s.event}>
+                <span className={s.muted}>{ago(v.now - g.first.time)}</span>
                 <span>
-                  <a href={`${EXPLORER}/tx/${ev.tx}`} target="_blank" rel="noreferrer">
-                    <b>{ev.kind}</b> · {ev.detail}
+                  <a href={`${EXPLORER}/tx/${g.first.tx}`} target="_blank" rel="noreferrer">
+                    <b>
+                      {g.first.kind}
+                      {g.count > 1 && ` ×${g.count}`}
+                    </b>{" "}
+                    · {g.first.detail}
+                    {g.count > 1 && ` · since ${ago(v.now - g.lastTime)} ago`}
                   </a>
                 </span>
               </div>
