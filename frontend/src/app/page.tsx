@@ -7,7 +7,7 @@ import { HowItWorks } from "@/components/landing/HowItWorks";
 import { Guardrails } from "@/components/landing/Guardrails";
 import { Replay } from "@/components/landing/Replay";
 import { Build } from "@/components/landing/Build";
-import { CtaBanner, Footer } from "@/components/landing/CtaBanner";
+import { CtaBanner } from "@/components/landing/CtaBanner";
 
 /** Accent options: lilac (default), azure, aqua, lime. */
 const ACCENT = "lilac";
@@ -28,7 +28,6 @@ export default function Home() {
         <Build />
         <CtaBanner />
       </main>
-      <Footer />
     </div>
   );
 }

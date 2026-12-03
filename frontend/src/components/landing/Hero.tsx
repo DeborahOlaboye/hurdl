@@ -7,10 +7,6 @@ export function Hero() {
   return (
     <header id="top" className={s.hero}>
       <div className={s.heroLeft}>
-        <span className={s.chip}>
-          <span className={`${s.dot} ${s.chipDot}`} />
-          Uniswap v4 hook · UHI11
-        </span>
         <h1 className={s.h1}>
           <span>Beat HODL</span>
           <span className={s.h1Muted}>or earn</span>

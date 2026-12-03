@@ -1,6 +1,5 @@
 import Link from "next/link";
 import s from "@/components/landing/landing.module.css";
-import { Footer } from "@/components/landing/CtaBanner";
 import { Nav } from "@/components/landing/Nav";
 
 export default function NotFound() {
@@ -26,7 +25,6 @@ export default function NotFound() {
           </div>
         </div>
       </header>
-      <Footer />
     </div>
   );
 }

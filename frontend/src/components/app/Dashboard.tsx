@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import l from "@/components/landing/landing.module.css";
-import { Footer } from "@/components/landing/CtaBanner";
 import { Logo } from "@/components/landing/Nav";
 import s from "./app.module.css";
 import { useVault } from "./useVault";
@@ -140,7 +139,6 @@ export function Dashboard() {
           <SentinelTab ctx={ctx} v={v} />
         )}
       </main>
-      <Footer />
     </div>
   );
 }

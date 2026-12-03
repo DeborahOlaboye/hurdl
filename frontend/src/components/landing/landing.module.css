@@ -1162,33 +1162,3 @@
   transform: translateY(-2px);
   color: var(--acc);
 }
-.btnOutline {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--on-acc);
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 16px;
-  padding: 15px 25px;
-  border-radius: 999px;
-  border: 1.5px solid var(--on-acc);
-}
-.btnOutline:hover {
-  background: rgba(0, 0, 0, 0.08);
-  color: var(--on-acc);
-}
-
-/* ------------------------------------------------------------ footer */
-
-.footer {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 0 clamp(20px, 4vw, 32px) 40px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 32px;
-  justify-content: space-between;
-  font-size: 13px;
-  color: var(--muted);
-}
