@@ -60,17 +60,28 @@ contract MockHook is IHurdlHook {
     uint256 public deRisks;
     uint256 public deviation;
     bool public refOk = true;
+    bool public fail;
 
     function setDeviation(uint256 d) external {
         deviation = d;
     }
 
+    function setRefOk(bool ok) external {
+        refOk = ok;
+    }
+
+    function setFail(bool f) external {
+        fail = f;
+    }
+
     function checkpoint() external returns (bool) {
+        require(!fail, "hook rejects");
         checkpoints++;
         return refOk;
     }
 
     function deRisk() external {
+        require(!fail, "hook rejects");
         deRisks++;
     }
 
@@ -345,5 +356,77 @@ contract HurdlCallbackTest is Test {
         vm.prank(address(0xBAD));
         vm.expectRevert(HurdlCallback.OnlyOwner.selector);
         cb.ownerDeRisk();
+    }
+
+    function test_checkpoint_reportsWhetherTheReferenceWasReady() public {
+        hook.setRefOk(false);
+        vm.expectEmit(false, false, false, true);
+        emit HurdlCallback.CheckpointRelayed(false);
+        vm.prank(PROXY);
+        cb.checkpoint(REACTIVE);
+        assertEq(hook.checkpoints(), 1);
+    }
+
+    function test_checkpoint_hookRejectionIsCaughtSoItCostsGasOnce() public {
+        hook.setFail(true);
+        vm.expectEmit(false, false, false, false);
+        emit HurdlCallback.CheckpointFailed();
+        vm.prank(PROXY);
+        cb.checkpoint(REACTIVE);
+        assertEq(hook.checkpoints(), 0);
+    }
+
+    function test_checkpoint_revertsWhenStarvedOfGas() public {
+        vm.prank(PROXY);
+        (bool ok,) = address(cb).call{gas: 150_000}(abi.encodeCall(HurdlCallback.checkpoint, (REACTIVE)));
+        assertFalse(ok, "a starved checkpoint must revert, not report success");
+        assertEq(hook.checkpoints(), 0);
+    }
+
+    function test_deRisk_skippedWhenReferenceIsNotReady() public {
+        hook.setDeviation(250);
+        hook.setRefOk(false);
+        vm.expectEmit(false, false, false, true);
+        emit HurdlCallback.DeRiskSkipped(0, -350, 350, 250);
+        vm.prank(PROXY);
+        cb.deRisk(REACTIVE, 0, -350, 350);
+        assertEq(hook.deRisks(), 0);
+    }
+
+    function test_deRisk_hookRejectionIsCaught() public {
+        hook.setDeviation(250);
+        hook.setFail(true);
+        vm.expectEmit(false, false, false, false);
+        emit HurdlCallback.DeRiskFailed();
+        vm.prank(PROXY);
+        cb.deRisk(REACTIVE, 0, -350, 350);
+        assertEq(hook.deRisks(), 0);
+    }
+
+    function test_deRisk_onlyFromProxyAndReactive() public {
+        hook.setDeviation(250);
+        vm.prank(address(0xBAD));
+        vm.expectRevert();
+        cb.deRisk(REACTIVE, 0, -350, 350);
+        vm.prank(PROXY);
+        vm.expectRevert();
+        cb.deRisk(address(0xBAD), 0, -350, 350);
+        assertEq(hook.deRisks(), 0);
+    }
+
+    function test_setMinDeviation_ownerOnlyAndApplied() public {
+        hook.setDeviation(150);
+        vm.prank(address(0xBAD));
+        vm.expectRevert(HurdlCallback.OnlyOwner.selector);
+        cb.setMinDeviation(200);
+
+        vm.expectEmit(false, false, false, true);
+        emit HurdlCallback.MinDeviationUpdated(200);
+        cb.setMinDeviation(200);
+        assertEq(cb.minDeviationTicks(), 200);
+
+        vm.prank(PROXY);
+        cb.deRisk(REACTIVE, 0, -350, 350);
+        assertEq(hook.deRisks(), 0, "150 ticks is now below the bar");
     }
 }

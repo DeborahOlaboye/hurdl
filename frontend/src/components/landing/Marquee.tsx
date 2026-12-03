@@ -3,7 +3,7 @@ import s from "./landing.module.css";
 
 const ITEMS = [
   "92,887 real swaps on the tape",
-  "79 tests passing",
+  "94 tests passing",
   "5 on-chain guardrails",
   "0 ways to block an exit",
   "Reactive Network automation",

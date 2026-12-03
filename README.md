@@ -19,6 +19,18 @@ Active LP management is sold on returns, but LP returns are mostly the market mo
 - Liquidity managers still charge on gross swap fees or on vault value. A vault that rises 30% in a rally while lagging plain holding still pays its manager on the full 30%.
 - Lending vaults give curators timelocks, caps, allowlists and veto roles. LP range managers have no equivalent. Gamma lost funds to spot-price manipulation of its share accounting, and Bunni v2 was drained of $8.4M through a share-rounding error.
 
+## How Hurdl compares
+
+| Fee model | What the manager is paid on | Paid when the vault trails holding? |
+|---|---|---|
+| Fee on trading fees, such as [Steer](https://docs.steer.finance/flagship-apps/smart-pools/) (15% of fees earned) and [Beefy CLM](https://docs.beefy.finance/beefy-products/clm) (up to 9.5% of trading fees) | A share of the fees the position earns | Yes, whenever the position earns fees |
+| Performance fee on vault value, with a high-water mark | A share of value gains above the vault's previous peak | Yes, whenever the vault's value rises past its mark |
+| **Hurdl** | A share of the rise in E, vault value ÷ HODL basket value, above its own high-water mark | **No.** If the vault trails holding, the fee is zero |
+
+Among past UHI entries, the closest is [LPDAO](https://github.com/tms7331/lpdao) (UHI2), which pays its manager only when the vault makes a profit. A profit still includes the market's move. Hurdl's benchmark is the depositors' own HODL basket, computed inside the hook, so the curator is paid only for what the curator controls: fees earned, minus divergence loss, minus the cost of rebalancing.
+
+Hurdl also gives an LP range manager the controls lending-vault curators work under: guardrails the hook enforces on every rebalance, a sentinel that can only reduce risk, and a timelock on every configuration change.
+
 ## How Hurdl works
 
 ```mermaid
@@ -161,6 +173,15 @@ REPLAY_MIRROR=true FOUNDRY_PROFILE=replay forge test -vv     # mirrored tape
 EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, console only
 ```
 
+## Uniswap v4 hook design
+
+- **Two permissions.** [`getHookPermissions`](contracts/src/HurdlHook.sol#L271) enables only `afterInitialize` and `beforeSwap`. Swaps are priced by the pool untouched: `beforeSwap` returns a zero delta and no fee override.
+- **`afterInitialize`** lets only the owner open the vault's pool, and only the pool the hook was built for ([HurdlHook.sol:296](contracts/src/HurdlHook.sol#L296)).
+- **`beforeSwap`** records a price observation for the hook's own TWAP before the first swap of each interval ([HurdlHook.sol:312](contracts/src/HurdlHook.sol#L312)).
+- **Flash accounting.** Deposits, withdrawals, rebalances and de-risks each run inside one `poolManager.unlock` ([unlockCallback](contracts/src/HurdlHook.sol#L450)). A rebalance removes the position, swaps to the new ratio and re-adds liquidity in that single unlock ([`_rebalance`](contracts/src/HurdlHook.sol#L576)). Balances are settled with OpenZeppelin's `CurrencySettler`.
+- **A hook-owned position.** The hook holds one concentrated position for all depositors and issues ERC-20 vault shares against it.
+- **Transient storage.** Reentrancy protection uses `ReentrancyGuardTransient` (EIP-1153), the same transient storage v4's flash accounting is built on.
+
 ## Design decisions
 
 - **Own vault accounting on OpenZeppelin's BaseHook.** OpenZeppelin's `BaseCustomAccounting` makes one liquidity change per call against each user's own position. Hurdl needs pooled shares, and a rebalance that removes liquidity, swaps and re-adds inside one unlock, so it builds on the library's `BaseHook` and `CurrencySettler` instead.
@@ -192,7 +213,7 @@ EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, co
 
 ## Tests
 
-79 tests across nine suites. All pass.
+94 tests across eleven suites. All pass, and GitHub Actions runs them on every push.
 
 | Suite | Tests | Covers |
 |---|---|---|
@@ -201,12 +222,26 @@ EXT_USDC=50000000 FOUNDRY_PROFILE=replay forge test -vv      # another depth, co
 | [HurdlInvariant.t.sol](contracts/test/invariant/HurdlInvariant.t.sol) | 5 | Under random actions: tokens back the books, booked liquidity matches the pool, withdrawals never fail, the mark never falls |
 | [AlphaLedger.t.sol](contracts/test/libraries/AlphaLedger.t.sol) | 6 | Fee maths, including a property test that the fee leaves everyone at the new mark |
 | [TwapOracle.t.sol](contracts/test/libraries/TwapOracle.t.sol) | 7 | TWAP maths, same-block manipulation, spacing, ring wrap-around |
-| [HurdlReactive.t.sol](contracts/test/reactive/HurdlReactive.t.sol) | 21 | Subscriptions, CRON and swap handling, the move detector, callback authentication, the gas floor |
+| [HurdlReactive.t.sol](contracts/test/reactive/HurdlReactive.t.sol) | 28 | Subscriptions, CRON and swap handling, the move detector, callback authentication, the gas floors, relays the hook rejects, an unready reference |
 | [HurdlSentinelIntegration.t.sol](contracts/test/HurdlSentinelIntegration.t.sol) | 3 | The real callback contract as a real vault's sentinel |
+| [DepositGates.t.sol](contracts/test/gates/DepositGates.t.sol) | 8 | The allowlist and token-holder gates, including ERC-721 passes and two-step ownership |
+
+Line coverage from `forge coverage --ir-minimum`:
+
+| Contract | Lines |
+|---|---|
+| HurdlHook | 94.2% |
+| HurdlLens | 93.1% |
+| HurdlCallback | 93.1% |
+| HurdlReactive | 100% |
+| AllowlistGate, TokenHolderGate | 100% |
+
+The three internal libraries are left out of this table. In this via-IR build forge does not attribute their lines to them: it reports AlphaLedger as never run, although its own suite calls it directly. AlphaLedger and TwapOracle have the suites listed above, and Valuation runs through the hook tests.
 
 ```bash
 cd contracts
 forge test
+forge coverage --ir-minimum --report summary
 ```
 
 ## Deployment
@@ -253,7 +288,7 @@ The submission deadline is December 3, 2026.
 |---|---|
 | Hook: vault, alpha ledger, guardrails, sentinel, timelock, gates | Done |
 | Reactive contract and Unichain callback | Done |
-| Unit, fuzz, invariant and integration tests | Done, 79 passing |
+| Unit, fuzz, invariant and integration tests | Done, 94 passing, run in CI |
 | Replay harness and results | Done |
 | Deployment scripts, rehearsed on forks | Done |
 | Unichain Sepolia: hook, lens and pool | Live, redeployed Dec 3 with the fee fix; deposit, trades, checkpoints and rebalances run |

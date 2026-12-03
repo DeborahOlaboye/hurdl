@@ -11,14 +11,15 @@ const LIVE = [
 /** Test suites as segments of the bar, in accent mixes that fade with suite size. */
 const SEGMENTS: [number, string][] = [
   [34, "var(--acc)"],
-  [21, "color-mix(in srgb, var(--acc) 70%, var(--bg))"],
-  [7, "color-mix(in srgb, var(--acc) 50%, var(--bg))"],
+  [28, "color-mix(in srgb, var(--acc) 70%, var(--bg))"],
+  [8, "color-mix(in srgb, var(--acc) 58%, var(--bg))"],
+  [7, "color-mix(in srgb, var(--acc) 48%, var(--bg))"],
   [6, "color-mix(in srgb, var(--acc) 38%, var(--bg))"],
   [5, "color-mix(in srgb, var(--acc) 28%, var(--bg))"],
   [6, "rgba(255, 255, 255, .2)"],
 ];
 
-const LEGEND = ["Hook · 34", "Reactive · 21", "TWAP oracle · 7", "Alpha ledger · 6", "Invariants · 5", "Fuzz + sentinel · 6"];
+const LEGEND = ["Hook · 34", "Reactive · 28", "Deposit gates · 8", "TWAP oracle · 7", "Alpha ledger · 6", "Invariants · 5", "Fuzz + sentinel · 6"];
 
 export function Build() {
   return (
@@ -49,7 +50,7 @@ export function Build() {
             <b>Tests</b>
             <span className={s.buildNoteAcc}>● all passing</span>
           </div>
-          <div className={s.testsCount}>79</div>
+          <div className={s.testsCount}>94</div>
           <div className={s.stack} aria-hidden>
             {SEGMENTS.map(([flex, background], i) => (
               <div key={i} style={{ flex, background }} />
