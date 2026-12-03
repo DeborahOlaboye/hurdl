@@ -52,12 +52,13 @@ export function SentinelTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
   const wait = v.pendingEta - v.now;
   const changes = queued ? FIELDS.filter((f) => v.config[f.key] !== v.pending[f.key]) : [];
 
-  const push = (ticks: number) => {
+  const push = async (ticks: number) => {
     const zeroForOne = ticks < 0;
     const limit = BigInt(Math.floor(Math.pow(1.0001, (v.snap.spotTick + ticks) / 2) * E18)) * 2n ** 96n / 10n ** 18n;
     const budget = 10n ** 24n;
     const token = zeroForOne ? ADDR.tETH : ADDR.tUSD;
-    return ctx.send("Sharp move", [
+    const frozenBefore = v.snap.frozenUntil;
+    const ok = await ctx.send("Sharp move", [
       { address: token, abi: tokenAbi, functionName: "mint", args: [ctx.user, budget] },
       { address: token, abi: tokenAbi, functionName: "approve", args: [ADDR.swapRouter, budget] },
       {
@@ -67,6 +68,7 @@ export function SentinelTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
         args: [POOL_KEY, { zeroForOne, amountSpecified: -budget, sqrtPriceLimitX96: limit < MIN_SQRT_LIMIT ? MIN_SQRT_LIMIT : limit > MAX_SQRT_LIMIT ? MAX_SQRT_LIMIT : limit }, { takeClaims: false, settleUsingBurn: false }, "0x"],
       },
     ]);
+    if (ok) await ctx.watchDeRisk(frozenBefore);
   };
 
   return (

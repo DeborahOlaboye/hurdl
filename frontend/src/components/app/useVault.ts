@@ -27,6 +27,11 @@ export function explain(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The log index trails the chain by a few seconds, so new events are read again after this. */
+const INDEX_LAG_MS = 8000;
+
 export function useVault() {
   const [vault, setVault] = useState<Vault>();
   const [reactive, setReactive] = useState<Reactive>();
@@ -106,10 +111,43 @@ export function useVault() {
     }
   }, []);
 
-  /** Simulate, send and wait for each call in order. A call the hook would reject is never sent. */
+  /**
+   * After a sharp move, follow the vault until Reactive's de-risk lands, so the page updates
+   * without a manual refresh. Resolves once the freeze moves past `frozenBefore` or after a minute.
+   */
+  const watchDeRisk = useCallback(
+    async (frozenBefore: bigint) => {
+      setMessage({ head: "Watching for Reactive…", text: "The detector on Lasna sees the swap and calls back into Unichain." });
+      for (let i = 0; i < 20; i++) {
+        await sleep(3000);
+        let v: Vault;
+        try {
+          v = await readVault(userRef.current);
+        } catch {
+          continue;
+        }
+        setVault(v);
+        if (v.snap.frozenUntil > frozenBefore) {
+          setMessage({ head: "Reactive de-risked the vault.", text: "Liquidity pulled and the curator frozen, with no keeper and no click." });
+          void readReactive().then(setReactive, () => {});
+          await refreshHistory(true);
+          await sleep(INDEX_LAG_MS);
+          await refreshHistory(true);
+          return;
+        }
+      }
+      setMessage({ head: "No de-risk yet.", text: "Reactive has not called back. The detector waits out a cooldown after each de-risk." });
+    },
+    [refreshHistory],
+  );
+
+  /** Simulate, send and wait for each call in order. A call the hook would reject is never sent. Resolves true once all are confirmed. */
   const send = useCallback(
-    async (label: string, calls: Call[]) => {
-      if (!window.ethereum || !userRef.current) return connect();
+    async (label: string, calls: Call[]): Promise<boolean> => {
+      if (!window.ethereum || !userRef.current) {
+        await connect();
+        return false;
+      }
       const account = userRef.current;
       setBusy(true);
       try {
@@ -143,15 +181,18 @@ export function useVault() {
         }
         setMessage({ head: `${label}.`, text: "Confirmed on Unichain Sepolia.", tx });
         await refresh(true);
+        setTimeout(() => void refreshHistory(true), INDEX_LAG_MS);
+        return true;
       } catch (e) {
         setMessage({ head: `${label} failed.`, text: explain(e) });
+        return false;
       } finally {
         setBusy(false);
       }
     },
-    [connect, refresh],
+    [connect, refresh, refreshHistory],
   );
 
-  return { vault, reactive, history, user, error, message, setMessage, busy, refresh, connect, disconnect, send };
+  return { vault, reactive, history, user, error, message, setMessage, busy, refresh, connect, disconnect, send, watchDeRisk };
 }
 export type VaultCtx = ReturnType<typeof useVault>;
