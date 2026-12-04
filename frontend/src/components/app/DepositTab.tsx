@@ -153,7 +153,11 @@ function Deposit({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
       </label>
       <label className={s.field}>
         <span className={s.fieldLabel}>{byUsd ? "tETH" : "tUSD"} · matched to the vault’s token mix</span>
-        <input className={`${s.input} ${s.inputDash}`} readOnly value={preview ? num(toNum(byUsd ? preview.eth : preview.usd)) : "—"} />
+        <input
+          className={`${s.input} ${s.inputDash}`}
+          readOnly
+          value={!preview ? "—" : byUsd ? "None needed: the vault holds no tETH" : num(toNum(preview.usd))}
+        />
       </label>
       <div className={s.rule2}>
         <Line label={v.snap.referenceOk ? "Deposit value at reference" : "Deposit value at spot"} value={tusd(value)} />
