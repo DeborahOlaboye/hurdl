@@ -9,6 +9,10 @@ import { tickToPrice, toNum } from "@/lib/math";
 import type { Vault } from "@/lib/vault";
 
 const PLENTY = 10n ** 30n;
+/** Extra allowance on each token's maximum. Without it, a few wei of rounding dust in the vault
+ * leaves a 1% margin of zero and the hook sizes the deposit to zero shares. Only what the vault
+ * needs is transferred. */
+const DUST = 10n ** 12n;
 
 function parse(x: string): bigint {
   try {
@@ -70,18 +74,20 @@ export function DepositTab({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
 
 function Deposit({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
   const [ethIn, setEthIn] = useState("1");
+  const [usdIn, setUsdIn] = useState("3000");
   const [preview, setPreview] = useState<{ shares: bigint; eth: bigint; usd: bigint }>();
-  const amount = parse(ethIn);
   const c = composition(v);
-  // The vault takes its current mix. Holding almost no tETH, an amount of tETH cannot size a deposit.
-  const sizable = v.snap.totalSupply === 0n || c.eth * tickToPrice(v.snap.spotTick) > 0.001 * (c.usd + 1);
+  // The vault takes its current mix. Holding almost no tETH, a deposit is sized in tUSD instead.
+  const byUsd = v.snap.totalSupply > 0n && c.eth * tickToPrice(v.snap.spotTick) <= 0.001 * (c.usd + 1);
+  const amount = parse(byUsd ? usdIn : ethIn);
 
   useEffect(() => {
-    if (amount === 0n || !sizable) return setPreview(undefined);
+    if (amount === 0n) return setPreview(undefined);
     let live = true;
     const id = setTimeout(async () => {
       try {
-        const [shares, eth, usd] = await client.readContract({ address: ADDR.lens, abi: lensAbi, functionName: "previewDeposit", args: [ADDR.hook, amount, PLENTY] });
+        const args = byUsd ? ([ADDR.hook, PLENTY, amount] as const) : ([ADDR.hook, amount, PLENTY] as const);
+        const [shares, eth, usd] = await client.readContract({ address: ADDR.lens, abi: lensAbi, functionName: "previewDeposit", args });
         if (live) setPreview(shares > 0n ? { shares, eth, usd } : undefined);
       } catch {
         if (live) setPreview(undefined);
@@ -91,14 +97,14 @@ function Deposit({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
       live = false;
       clearTimeout(id);
     };
-  }, [amount, sizable, v]);
+  }, [amount, byUsd, v]);
 
   const value = preview && toNum(preview.eth) * tickToPrice(v.snap.referenceOk ? v.snap.referenceTick : v.snap.spotTick) + toNum(preview.usd);
   const gated = !/^0x0{40}$/.test(v.config.depositGate);
   const wideSpot = v.snap.referenceOk && Math.abs(v.snap.spotTick - v.snap.referenceTick) > v.config.maxSpotDeviation;
   // Headroom for price movement between the preview and the transaction.
-  const max0 = preview ? (preview.eth * 101n) / 100n : 0n;
-  const max1 = preview ? (preview.usd * 101n) / 100n : 0n;
+  const max0 = preview ? (preview.eth * 101n) / 100n + DUST : 0n;
+  const max1 = preview ? (preview.usd * 101n) / 100n + DUST : 0n;
   const short = !!ctx.user && !!preview && (v.ethBal < max0 || v.usdBal < max1);
 
   const submit = async () => {
@@ -127,22 +133,27 @@ function Deposit({ ctx, v }: { ctx: VaultCtx; v: Vault }) {
     ? "Deposits wait until the reference price has a full window of history."
     : wideSpot
       ? "Deposits wait while spot is too far from the reference. Withdrawals stay open."
-      : !sizable
-        ? "The vault holds almost no tETH right now, so a deposit cannot be sized in tETH."
-        : short
-          ? "Your wallet does not hold enough test tokens for this deposit."
+      : short
+        ? "Your wallet does not hold enough test tokens for this deposit."
+        : byUsd
+          ? "The vault holds only tUSD right now, so the deposit is sized in tUSD."
           : "Priced pro rata against position liquidity and idle balances, not spot.";
   const blocked = ctx.busy || (!!ctx.user && (!preview || short || !v.snap.referenceOk || !!wideSpot));
 
   return (
     <div className={s.form}>
       <label className={s.field}>
-        <span className={s.fieldLabel}>tETH</span>
-        <input className={s.input} value={ethIn} inputMode="decimal" onChange={(e) => setEthIn(e.target.value)} />
+        <span className={s.fieldLabel}>{byUsd ? "tUSD" : "tETH"}</span>
+        <input
+          className={s.input}
+          value={byUsd ? usdIn : ethIn}
+          inputMode="decimal"
+          onChange={(e) => (byUsd ? setUsdIn(e.target.value) : setEthIn(e.target.value))}
+        />
       </label>
       <label className={s.field}>
-        <span className={s.fieldLabel}>tUSD · matched to the vault’s token mix</span>
-        <input className={`${s.input} ${s.inputDash}`} readOnly value={preview ? num(toNum(preview.usd)) : "—"} />
+        <span className={s.fieldLabel}>{byUsd ? "tETH" : "tUSD"} · matched to the vault’s token mix</span>
+        <input className={`${s.input} ${s.inputDash}`} readOnly value={preview ? num(toNum(byUsd ? preview.eth : preview.usd)) : "—"} />
       </label>
       <div className={s.rule2}>
         <Line label={v.snap.referenceOk ? "Deposit value at reference" : "Deposit value at spot"} value={tusd(value)} />
